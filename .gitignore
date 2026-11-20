@@ -1,0 +1,28 @@
+# Build directories
+build/
+cmake-build-*/
+out/
+report/build/
+
+# Generated report artifacts
+report/main.aux
+report/main.log
+report/main.out
+report/main.toc
+report/main.fls
+report/main.fdb_latexmk
+report/main.synctex.gz
+
+# Editor / OS files
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# Object and binary files
+*.o
+*.obj
+*.a
+*.lib
+*.exe
+*.dSYM/

@@ -1,0 +1,57 @@
+#ifndef BMINOR_DIAGNOSTIC_H
+#define BMINOR_DIAGNOSTIC_H
+
+#include "bminor/SourceLocation.h"
+
+#include <iosfwd>
+#include <string>
+#include <vector>
+
+namespace bminor {
+
+enum class Severity {
+    Warning,
+    Error,
+};
+
+/// A single compiler message tied to a source range.
+///
+/// `code` is a short stable identifier such as "L001" (lexical) or "P003"
+/// (parser). Keeping codes stable makes tests and documentation easier to
+/// maintain.
+struct Diagnostic {
+    Severity severity{Severity::Error};
+    std::string code;
+    std::string message;
+    SourceSpan span;
+};
+
+/// Collects diagnostics produced by the lexer, parser, and later passes.
+///
+/// The engine owns no source text. Callers are responsible for keeping the
+/// filename stored in each span valid.
+class DiagnosticEngine {
+public:
+    void report(Diagnostic diagnostic);
+
+    [[nodiscard]] bool hasErrors() const;
+    [[nodiscard]] bool hasWarnings() const;
+    [[nodiscard]] bool empty() const;
+    [[nodiscard]] std::size_t size() const;
+
+    [[nodiscard]] const std::vector<Diagnostic>& diagnostics() const;
+    void clear();
+
+    /// Prints one line per diagnostic in the form:
+    ///   file:line:column: error[CODE]: message
+    void print(std::ostream& out) const;
+
+private:
+    std::vector<Diagnostic> diagnostics_;
+};
+
+[[nodiscard]] const char* severityName(Severity severity);
+
+}  // namespace bminor
+
+#endif  // BMINOR_DIAGNOSTIC_H
