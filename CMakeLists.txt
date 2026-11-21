@@ -12,6 +12,8 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 add_library(bminor_core STATIC
     src/Diagnostic.cpp
+    src/Token.cpp
+    src/Lexer.cpp
 )
 
 target_include_directories(bminor_core
