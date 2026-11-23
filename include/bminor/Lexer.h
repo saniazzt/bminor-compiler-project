@@ -26,6 +26,10 @@ private:
     void skipWhitespace();
     Token scanIdentifierOrKeyword();
     Token scanNumber();
+    Token scanString();
+    Token scanChar();
+    Token scanLineComment();
+    Token scanBlockComment();
     Token scanOperator();
     Token makeToken(TokenKind kind, std::size_t startOffset, const SourceLocation& startLocation) const;
 

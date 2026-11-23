@@ -72,7 +72,7 @@ bool isOperatorStart(char c) {
 Lexer::Lexer(std::string source, std::string filename, DiagnosticEngine& diagnostics)
     : source_(std::move(source)), filename_(std::move(filename)), diagnostics_(diagnostics) {}
 
-std::vector<Token> Lexer::tokenize(bool /*keepComments*/) {
+std::vector<Token> Lexer::tokenize(bool keepComments) {
     std::vector<Token> tokens;
 
     while (!atEnd()) {
@@ -90,12 +90,24 @@ std::vector<Token> Lexer::tokenize(bool /*keepComments*/) {
             token = scanIdentifierOrKeyword();
         } else if (isDigit(current)) {
             token = scanNumber();
+        } else if (current == '"') {
+            token = scanString();
+        } else if (current == '\'') {
+            token = scanChar();
+        } else if (current == '/' && peek(1) == '/') {
+            token = scanLineComment();
+        } else if (current == '/' && peek(1) == '*') {
+            token = scanBlockComment();
         } else if (isOperatorStart(current)) {
             token = scanOperator();
         } else {
             advance();
             token = makeToken(TokenKind::Invalid, startOffset, startLocation);
             report("L001", "unexpected character '" + token.lexeme + "'", token.span);
+        }
+
+        if (isComment(token.kind) && !keepComments) {
+            continue;
         }
 
         token.index = tokens.size();
@@ -174,6 +186,136 @@ Token Lexer::scanNumber() {
     }
 
     return makeToken(TokenKind::IntegerLiteral, startOffset, startLocation);
+}
+
+Token Lexer::scanString() {
+    const std::size_t startOffset = offset_;
+    const SourceLocation startLocation = currentLocation();
+    advance();  // opening quote
+
+    bool terminated = false;
+    bool tooLong = false;
+    std::size_t characters = 0;
+
+    while (!atEnd()) {
+        const char c = peek();
+        if (c == '"') {
+            advance();
+            terminated = true;
+            break;
+        }
+        if (c == '\n') {
+            break;
+        }
+        if (c == '\\') {
+            advance();
+            if (atEnd() || peek() == '\n') {
+                break;
+            }
+            advance();
+        } else {
+            advance();
+        }
+
+        ++characters;
+        if (characters > 256) {
+            tooLong = true;
+        }
+    }
+
+    Token token = makeToken(terminated ? TokenKind::StringLiteral : TokenKind::Invalid,
+                            startOffset, startLocation);
+
+    if (!terminated) {
+        report("L002", "unterminated string literal", token.span);
+    }
+    if (tooLong) {
+        report("L005", "string literal exceeds 256 characters", token.span);
+    }
+
+    return token;
+}
+
+Token Lexer::scanChar() {
+    const std::size_t startOffset = offset_;
+    const SourceLocation startLocation = currentLocation();
+    advance();  // opening quote
+
+    bool terminated = false;
+    std::size_t characters = 0;
+
+    while (!atEnd()) {
+        const char c = peek();
+        if (c == '\'') {
+            advance();
+            terminated = true;
+            break;
+        }
+        if (c == '\n') {
+            break;
+        }
+        if (c == '\\') {
+            advance();
+            if (atEnd() || peek() == '\n') {
+                break;
+            }
+            advance();
+        } else {
+            advance();
+        }
+        ++characters;
+    }
+
+    const bool valid = terminated && characters == 1;
+    Token token = makeToken(valid ? TokenKind::CharLiteral : TokenKind::Invalid,
+                            startOffset, startLocation);
+
+    if (!terminated) {
+        report("L003", "unterminated character literal", token.span);
+    } else if (characters != 1) {
+        report("L006", "character literal must contain exactly one character", token.span);
+    }
+
+    return token;
+}
+
+Token Lexer::scanLineComment() {
+    const std::size_t startOffset = offset_;
+    const SourceLocation startLocation = currentLocation();
+
+    advance();  // '/'
+    advance();  // '/'
+    while (!atEnd() && peek() != '\n') {
+        advance();
+    }
+
+    return makeToken(TokenKind::LineComment, startOffset, startLocation);
+}
+
+Token Lexer::scanBlockComment() {
+    const std::size_t startOffset = offset_;
+    const SourceLocation startLocation = currentLocation();
+
+    advance();  // '/'
+    advance();  // '*'
+
+    bool terminated = false;
+    while (!atEnd()) {
+        if (peek() == '*' && peek(1) == '/') {
+            advance();
+            advance();
+            terminated = true;
+            break;
+        }
+        advance();
+    }
+
+    Token token = makeToken(terminated ? TokenKind::BlockComment : TokenKind::Invalid,
+                            startOffset, startLocation);
+    if (!terminated) {
+        report("L004", "unterminated block comment", token.span);
+    }
+    return token;
 }
 
 Token Lexer::scanOperator() {
