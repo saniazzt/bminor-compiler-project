@@ -179,7 +179,7 @@ std::unique_ptr<FunctionDecl> Parser::parseFunction(const Token& nameToken) {
     expect(TokenKind::RParen, "')'");
 
     if (match(TokenKind::Assign)) {
-        function->body = parseBlockPlaceholder();
+        function->body = parseBlock();
         function->isPrototype = false;
     } else {
         expect(TokenKind::Semicolon, "';'");
@@ -253,27 +253,183 @@ std::vector<std::unique_ptr<Param>> Parser::parseParamList() {
     return parameters;
 }
 
-std::unique_ptr<BlockStmt> Parser::parseBlockPlaceholder() {
+std::unique_ptr<BlockStmt> Parser::parseBlock() {
     auto block = std::make_unique<BlockStmt>();
-    block->span.begin = peek().span.begin;
+    const Token open = expect(TokenKind::LBrace, "'{'");
+    block->span.begin = open.span.begin;
 
-    if (!match(TokenKind::LBrace)) {
-        errorAt(peek(), "expected '{'");
-        return block;
-    }
-
-    int depth = 1;
-    while (!atEnd() && depth > 0) {
-        if (check(TokenKind::LBrace)) {
-            ++depth;
-        } else if (check(TokenKind::RBrace)) {
-            --depth;
+    while (!atEnd() && !check(TokenKind::RBrace)) {
+        const std::size_t before = position_;
+        auto statement = parseStatement();
+        if (statement) {
+            block->statements.push_back(std::move(statement));
         }
-        advance();
+        if (position_ == before) {
+            errorAt(peek(), "expected a statement");
+            synchronize();
+            if (position_ == before) {
+                advance();
+            }
+        }
     }
 
+    expect(TokenKind::RBrace, "'}'");
     block->span.end = previous().span.end;
     return block;
+}
+
+std::unique_ptr<Stmt> Parser::parseStatement() {
+    if (check(TokenKind::LBrace)) {
+        return parseBlock();
+    }
+    if (check(TokenKind::KwIf)) {
+        return parseIfStatement();
+    }
+    if (check(TokenKind::KwFor)) {
+        return parseForStatement();
+    }
+    if (check(TokenKind::KwReturn)) {
+        return parseReturnStatement();
+    }
+    if (check(TokenKind::KwPrint)) {
+        return parsePrintStatement();
+    }
+    if (check(TokenKind::Identifier) && peek(1).kind == TokenKind::Colon) {
+        return parseVarDeclStmt(true);
+    }
+    return parseExpressionStatement();
+}
+
+std::unique_ptr<Stmt> Parser::parseVarDeclStmt(bool consumeSemicolon) {
+    auto declaration = std::make_unique<VarDecl>();
+    const Token nameToken = expect(TokenKind::Identifier, "variable name");
+    declaration->nameToken = nameToken;
+    declaration->name = nameToken.lexeme;
+    declaration->span.begin = nameToken.span.begin;
+
+    expect(TokenKind::Colon, "':'");
+    declaration->type = parseType();
+
+    if (match(TokenKind::Assign)) {
+        declaration->initializer = parseExpression();
+    }
+    if (consumeSemicolon) {
+        expect(TokenKind::Semicolon, "';'");
+    }
+    declaration->span.end = previous().span.end;
+
+    auto statement = std::make_unique<VarDeclStmt>();
+    statement->declaration = std::move(declaration);
+    statement->span = statement->declaration->span;
+    return statement;
+}
+
+std::unique_ptr<Stmt> Parser::parseIfStatement() {
+    const Token ifToken = expect(TokenKind::KwIf, "'if'");
+    expect(TokenKind::LParen, "'('");
+    auto condition = parseExpression();
+    expect(TokenKind::RParen, "')'");
+    auto thenBranch = parseStatement();
+
+    std::unique_ptr<Stmt> elseBranch;
+    if (match(TokenKind::KwElse)) {
+        elseBranch = parseStatement();
+    }
+
+    auto statement = std::make_unique<IfStmt>();
+    statement->span.begin = ifToken.span.begin;
+    statement->span.end = elseBranch ? elseBranch->span.end : thenBranch->span.end;
+    statement->condition = std::move(condition);
+    statement->thenBranch = std::move(thenBranch);
+    statement->elseBranch = std::move(elseBranch);
+    return statement;
+}
+
+std::unique_ptr<Stmt> Parser::parseForStatement() {
+    const Token forToken = expect(TokenKind::KwFor, "'for'");
+    expect(TokenKind::LParen, "'('");
+
+    auto init = parseForInit();
+    expect(TokenKind::Semicolon, "';'");
+
+    std::unique_ptr<Expr> condition;
+    if (!check(TokenKind::Semicolon)) {
+        condition = parseExpression();
+    }
+    expect(TokenKind::Semicolon, "';'");
+
+    std::unique_ptr<Expr> step;
+    if (!check(TokenKind::RParen)) {
+        step = parseExpression();
+    }
+    expect(TokenKind::RParen, "')'");
+
+    auto body = parseStatement();
+
+    auto statement = std::make_unique<ForStmt>();
+    statement->span.begin = forToken.span.begin;
+    statement->span.end = body->span.end;
+    statement->init = std::move(init);
+    statement->condition = std::move(condition);
+    statement->step = std::move(step);
+    statement->body = std::move(body);
+    return statement;
+}
+
+std::unique_ptr<Stmt> Parser::parseForInit() {
+    if (check(TokenKind::Semicolon)) {
+        return nullptr;
+    }
+    if (check(TokenKind::Identifier) && peek(1).kind == TokenKind::Colon) {
+        return parseVarDeclStmt(false);
+    }
+
+    auto expression = parseExpression();
+    auto statement = std::make_unique<ExprStmt>();
+    statement->span = expression->span;
+    statement->expression = std::move(expression);
+    return statement;
+}
+
+std::unique_ptr<Stmt> Parser::parseReturnStatement() {
+    const Token returnToken = expect(TokenKind::KwReturn, "'return'");
+    std::unique_ptr<Expr> value;
+    if (!check(TokenKind::Semicolon)) {
+        value = parseExpression();
+    }
+    expect(TokenKind::Semicolon, "';'");
+
+    auto statement = std::make_unique<ReturnStmt>();
+    statement->span.begin = returnToken.span.begin;
+    statement->span.end = previous().span.end;
+    statement->value = std::move(value);
+    return statement;
+}
+
+std::unique_ptr<Stmt> Parser::parsePrintStatement() {
+    const Token printToken = expect(TokenKind::KwPrint, "'print'");
+    auto statement = std::make_unique<PrintStmt>();
+    statement->span.begin = printToken.span.begin;
+
+    if (!check(TokenKind::Semicolon)) {
+        do {
+            statement->values.push_back(parseExpression());
+        } while (match(TokenKind::Comma));
+    }
+    expect(TokenKind::Semicolon, "';'");
+    statement->span.end = previous().span.end;
+    return statement;
+}
+
+std::unique_ptr<Stmt> Parser::parseExpressionStatement() {
+    auto expression = parseExpression();
+    expect(TokenKind::Semicolon, "';'");
+
+    auto statement = std::make_unique<ExprStmt>();
+    statement->span.begin = expression->span.begin;
+    statement->span.end = previous().span.end;
+    statement->expression = std::move(expression);
+    return statement;
 }
 
 std::unique_ptr<Expr> Parser::parseExpression() {

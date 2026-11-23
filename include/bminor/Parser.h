@@ -36,7 +36,16 @@ private:
     std::unique_ptr<FunctionDecl> parseFunction(const Token& nameToken);
     std::unique_ptr<TypeRef> parseType();
     std::vector<std::unique_ptr<Param>> parseParamList();
-    std::unique_ptr<BlockStmt> parseBlockPlaceholder();
+    std::unique_ptr<BlockStmt> parseBlock();
+
+    std::unique_ptr<Stmt> parseStatement();
+    std::unique_ptr<Stmt> parseVarDeclStmt(bool consumeSemicolon);
+    std::unique_ptr<Stmt> parseIfStatement();
+    std::unique_ptr<Stmt> parseForStatement();
+    std::unique_ptr<Stmt> parseReturnStatement();
+    std::unique_ptr<Stmt> parsePrintStatement();
+    std::unique_ptr<Stmt> parseExpressionStatement();
+    std::unique_ptr<Stmt> parseForInit();
 
     std::unique_ptr<Expr> parseExpression();
     std::unique_ptr<Expr> parseAssignment();

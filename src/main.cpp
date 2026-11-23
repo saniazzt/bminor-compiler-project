@@ -1,12 +1,16 @@
+#include "bminor/AstPrinter.h"
 #include "bminor/Diagnostic.h"
 #include "bminor/Lexer.h"
+#include "bminor/Parser.h"
 #include "bminor/Token.h"
 
 #include <fstream>
 #include <iostream>
+#include <memory>
 #include <sstream>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #ifndef BMINOR_VERSION
@@ -22,7 +26,7 @@ void printUsage(std::ostream& out) {
         << "\n"
         << "Commands:\n"
         << "  tokens      Print the token stream\n"
-        << "  ast         Print the abstract syntax tree (available in a later commit)\n"
+        << "  ast         Print the abstract syntax tree\n"
         << "  check       Lex and parse a file, printing diagnostics (available in a later commit)\n"
         << "  highlight   Print syntax-highlighted source (available in a later commit)\n"
         << "\n"
@@ -62,6 +66,26 @@ int runTokens(const std::string& path) {
     return diagnostics.hasErrors() ? 1 : 0;
 }
 
+int runAst(const std::string& path) {
+    std::string source;
+    if (!readFile(path, source)) {
+        std::cerr << kProgramName << ": cannot open '" << path << "'\n";
+        return 2;
+    }
+
+    bminor::DiagnosticEngine diagnostics;
+    bminor::Lexer lexer(source, path, diagnostics);
+    bminor::Parser parser(lexer.tokenize(false), diagnostics);
+    const std::unique_ptr<bminor::Program> program = parser.parseProgram();
+
+    diagnostics.print(std::cerr);
+    if (program) {
+        bminor::AstPrinter printer;
+        std::cout << printer.print(*program);
+    }
+    return diagnostics.hasErrors() ? 1 : 0;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -88,6 +112,14 @@ int main(int argc, char** argv) {
             return 2;
         }
         return runTokens(argv[2]);
+    }
+
+    if (command == "ast") {
+        if (argc < 3) {
+            std::cerr << kProgramName << ": ast requires a source file\n";
+            return 2;
+        }
+        return runAst(argv[2]);
     }
 
     std::cerr << kProgramName << ": unknown or not-yet-implemented command '" << command
