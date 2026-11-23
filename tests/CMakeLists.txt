@@ -16,19 +16,28 @@ add_executable(bminor_lexer_literal_tests
 
 target_link_libraries(bminor_lexer_literal_tests PRIVATE bminor_core)
 
+add_executable(bminor_ast_tests
+    test_ast.cpp
+)
+
+target_link_libraries(bminor_ast_tests PRIVATE bminor_core)
+
 if(MSVC)
     target_compile_options(bminor_tests PRIVATE /W4)
     target_compile_options(bminor_lexer_tests PRIVATE /W4)
     target_compile_options(bminor_lexer_literal_tests PRIVATE /W4)
+    target_compile_options(bminor_ast_tests PRIVATE /W4)
 else()
     target_compile_options(bminor_tests PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(bminor_lexer_tests PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(bminor_lexer_literal_tests PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_options(bminor_ast_tests PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 
 add_test(NAME bminor_tests COMMAND bminor_tests)
 add_test(NAME bminor_lexer_tests COMMAND bminor_lexer_tests)
 add_test(NAME bminor_lexer_literal_tests COMMAND bminor_lexer_literal_tests)
+add_test(NAME bminor_ast_tests COMMAND bminor_ast_tests)
 
 add_test(NAME bminor_tokens_cli
     COMMAND bminor tokens ${CMAKE_SOURCE_DIR}/examples/lexer_edge.bminor

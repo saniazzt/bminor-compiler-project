@@ -14,6 +14,7 @@ add_library(bminor_core STATIC
     src/Diagnostic.cpp
     src/Token.cpp
     src/Lexer.cpp
+    src/Ast.cpp
 )
 
 target_include_directories(bminor_core
