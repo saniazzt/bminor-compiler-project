@@ -1,0 +1,5 @@
+// A stray semicolon in statement position is reported, then parsing resumes.
+f: function void() = {
+    ;
+    x: integer = 1;
+}

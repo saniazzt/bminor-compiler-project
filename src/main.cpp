@@ -27,7 +27,7 @@ void printUsage(std::ostream& out) {
         << "Commands:\n"
         << "  tokens      Print the token stream\n"
         << "  ast         Print the abstract syntax tree\n"
-        << "  check       Lex and parse a file, printing diagnostics (available in a later commit)\n"
+        << "  check       Lex and parse a file, printing diagnostics\n"
         << "  highlight   Print syntax-highlighted source (available in a later commit)\n"
         << "\n"
         << "Options:\n"
@@ -54,6 +54,7 @@ int runTokens(const std::string& path) {
     }
 
     bminor::DiagnosticEngine diagnostics;
+    diagnostics.setSource(source);
     bminor::Lexer lexer(source, path, diagnostics);
     const std::vector<bminor::Token> tokens = lexer.tokenize(true);
 
@@ -62,7 +63,7 @@ int runTokens(const std::string& path) {
                   << bminor::tokenKindName(token.kind) << '\t' << token.lexeme << '\n';
     }
 
-    diagnostics.print(std::cerr);
+    diagnostics.printWithSource(std::cerr);
     return diagnostics.hasErrors() ? 1 : 0;
 }
 
@@ -74,15 +75,33 @@ int runAst(const std::string& path) {
     }
 
     bminor::DiagnosticEngine diagnostics;
+    diagnostics.setSource(source);
     bminor::Lexer lexer(source, path, diagnostics);
     bminor::Parser parser(lexer.tokenize(false), diagnostics);
     const std::unique_ptr<bminor::Program> program = parser.parseProgram();
 
-    diagnostics.print(std::cerr);
+    diagnostics.printWithSource(std::cerr);
     if (program) {
         bminor::AstPrinter printer;
         std::cout << printer.print(*program);
     }
+    return diagnostics.hasErrors() ? 1 : 0;
+}
+
+int runCheck(const std::string& path) {
+    std::string source;
+    if (!readFile(path, source)) {
+        std::cerr << kProgramName << ": cannot open '" << path << "'\n";
+        return 2;
+    }
+
+    bminor::DiagnosticEngine diagnostics;
+    diagnostics.setSource(source);
+    bminor::Lexer lexer(source, path, diagnostics);
+    bminor::Parser parser(lexer.tokenize(false), diagnostics);
+    parser.parseProgram();
+
+    diagnostics.printWithSource(std::cerr);
     return diagnostics.hasErrors() ? 1 : 0;
 }
 
@@ -120,6 +139,14 @@ int main(int argc, char** argv) {
             return 2;
         }
         return runAst(argv[2]);
+    }
+
+    if (command == "check") {
+        if (argc < 3) {
+            std::cerr << kProgramName << ": check requires a source file\n";
+            return 2;
+        }
+        return runCheck(argv[2]);
     }
 
     std::cerr << kProgramName << ": unknown or not-yet-implemented command '" << command

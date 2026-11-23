@@ -106,16 +106,19 @@ void Parser::errorAt(const Token& token, const std::string& message) {
 
 void Parser::synchronize() {
     while (!atEnd()) {
-        if (check(TokenKind::Semicolon)) {
-            advance();
-            return;
-        }
-        if (check(TokenKind::RBrace)) {
+        if (check(TokenKind::Semicolon) || check(TokenKind::RBrace)) {
             advance();
             return;
         }
         if (check(TokenKind::KwIf) || check(TokenKind::KwFor) ||
-            check(TokenKind::KwReturn) || check(TokenKind::KwPrint)) {
+            check(TokenKind::KwReturn) || check(TokenKind::KwPrint) ||
+            check(TokenKind::KwElse)) {
+            return;
+        }
+        // A top-level or local declaration always starts with `IDENT ':'`.
+        // Stopping there lets the parser resume at the next declaration after
+        // a malformed statement instead of discarding the rest of the file.
+        if (check(TokenKind::Identifier) && peek(1).kind == TokenKind::Colon) {
             return;
         }
         advance();

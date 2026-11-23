@@ -42,12 +42,20 @@ public:
     [[nodiscard]] const std::vector<Diagnostic>& diagnostics() const;
     void clear();
 
+    /// Stores the source text used by `printWithSource`.
+    void setSource(std::string source);
+
     /// Prints one line per diagnostic in the form:
     ///   file:line:column: error[CODE]: message
     void print(std::ostream& out) const;
 
+    /// Prints each diagnostic followed by the offending source line and a
+    /// caret. Falls back to `print` when no source text was provided.
+    void printWithSource(std::ostream& out) const;
+
 private:
     std::vector<Diagnostic> diagnostics_;
+    std::string source_;
 };
 
 [[nodiscard]] const char* severityName(Severity severity);

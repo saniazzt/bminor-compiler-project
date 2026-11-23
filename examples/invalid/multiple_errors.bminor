@@ -1,0 +1,5 @@
+// Several parser errors on one line; recovery must still make progress.
+f: function void() = {
+    x: integer = ;
+    y: integer = 2
+}

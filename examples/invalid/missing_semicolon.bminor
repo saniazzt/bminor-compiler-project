@@ -1,0 +1,6 @@
+// The first declaration is missing its semicolon. Parsing should recover and
+// still keep the second declaration.
+f: function void() = {
+    x: integer = 1
+    y: integer = 2;
+}
