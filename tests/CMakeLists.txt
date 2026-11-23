@@ -29,3 +29,10 @@ endif()
 add_test(NAME bminor_tests COMMAND bminor_tests)
 add_test(NAME bminor_lexer_tests COMMAND bminor_lexer_tests)
 add_test(NAME bminor_lexer_literal_tests COMMAND bminor_lexer_literal_tests)
+
+add_test(NAME bminor_tokens_cli
+    COMMAND bminor tokens ${CMAKE_SOURCE_DIR}/examples/lexer_edge.bminor
+)
+set_tests_properties(bminor_tokens_cli PROPERTIES
+    PASS_REGULAR_EXPRESSION "KW_IF"
+)
