@@ -15,6 +15,7 @@ add_library(bminor_core STATIC
     src/Token.cpp
     src/Lexer.cpp
     src/Ast.cpp
+    src/Parser.cpp
 )
 
 target_include_directories(bminor_core
