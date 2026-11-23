@@ -6,6 +6,7 @@
 #include "bminor/Token.h"
 
 #include <cstddef>
+#include <initializer_list>
 #include <memory>
 #include <string>
 #include <vector>
@@ -36,6 +37,26 @@ private:
     std::unique_ptr<TypeRef> parseType();
     std::vector<std::unique_ptr<Param>> parseParamList();
     std::unique_ptr<BlockStmt> parseBlockPlaceholder();
+
+    std::unique_ptr<Expr> parseExpression();
+    std::unique_ptr<Expr> parseAssignment();
+    std::unique_ptr<Expr> parseTernary();
+    std::unique_ptr<Expr> parseLogicalOr();
+    std::unique_ptr<Expr> parseLogicalAnd();
+    std::unique_ptr<Expr> parseEquality();
+    std::unique_ptr<Expr> parseComparison();
+    std::unique_ptr<Expr> parseAdditive();
+    std::unique_ptr<Expr> parseMultiplicative();
+    std::unique_ptr<Expr> parseExponent();
+    std::unique_ptr<Expr> parseUnary();
+    std::unique_ptr<Expr> parsePostfix();
+    std::unique_ptr<Expr> parsePrimary();
+    std::unique_ptr<Expr> parseArrayLiteral();
+    std::vector<std::unique_ptr<Expr>> parseArguments();
+
+    using ParseFunction = std::unique_ptr<Expr> (Parser::*)();
+    std::unique_ptr<Expr> parseLeftAssociative(ParseFunction next,
+                                               std::initializer_list<TokenKind> operators);
 
     [[nodiscard]] SourceSpan spanFrom(const Token& begin, const Token& end) const;
 

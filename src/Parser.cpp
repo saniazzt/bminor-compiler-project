@@ -5,6 +5,25 @@
 
 namespace bminor {
 
+namespace {
+
+bool isAssignmentOperator(TokenKind kind) {
+    switch (kind) {
+        case TokenKind::Assign:
+        case TokenKind::PlusAssign:
+        case TokenKind::MinusAssign:
+        case TokenKind::StarAssign:
+        case TokenKind::SlashAssign:
+        case TokenKind::PercentAssign:
+        case TokenKind::CaretAssign:
+            return true;
+        default:
+            return false;
+    }
+}
+
+}  // namespace
+
 Parser::Parser(std::vector<Token> tokens, DiagnosticEngine& diagnostics)
     : diagnostics_(diagnostics) {
     tokens_.reserve(tokens.size());
@@ -137,7 +156,8 @@ std::unique_ptr<Decl> Parser::parseTopDecl() {
     declaration->span.begin = nameToken.span.begin;
 
     if (match(TokenKind::Assign)) {
-        skipUntilSemicolon();
+        declaration->initializer = parseExpression();
+        expect(TokenKind::Semicolon, "';'");
     } else {
         expect(TokenKind::Semicolon, "';'");
     }
@@ -254,6 +274,275 @@ std::unique_ptr<BlockStmt> Parser::parseBlockPlaceholder() {
 
     block->span.end = previous().span.end;
     return block;
+}
+
+std::unique_ptr<Expr> Parser::parseExpression() {
+    return parseAssignment();
+}
+
+std::unique_ptr<Expr> Parser::parseAssignment() {
+    auto expression = parseTernary();
+    if (!isAssignmentOperator(peek().kind)) {
+        return expression;
+    }
+
+    const Token op = advance();
+    auto value = parseAssignment();
+
+    auto assignment = std::make_unique<AssignExpr>();
+    assignment->op = op.kind;
+    assignment->span.begin = expression->span.begin;
+    assignment->span.end = value->span.end;
+    assignment->target = std::move(expression);
+    assignment->value = std::move(value);
+    return assignment;
+}
+
+std::unique_ptr<Expr> Parser::parseTernary() {
+    auto condition = parseLogicalOr();
+    if (!match(TokenKind::Question)) {
+        return condition;
+    }
+
+    auto thenValue = parseExpression();
+    expect(TokenKind::Colon, "':' in conditional expression");
+    auto elseValue = parseTernary();
+
+    auto ternary = std::make_unique<TernaryExpr>();
+    ternary->span.begin = condition->span.begin;
+    ternary->span.end = elseValue->span.end;
+    ternary->condition = std::move(condition);
+    ternary->thenValue = std::move(thenValue);
+    ternary->elseValue = std::move(elseValue);
+    return ternary;
+}
+
+std::unique_ptr<Expr> Parser::parseLogicalOr() {
+    return parseLeftAssociative(&Parser::parseLogicalAnd, {TokenKind::PipePipe});
+}
+
+std::unique_ptr<Expr> Parser::parseLogicalAnd() {
+    return parseLeftAssociative(&Parser::parseEquality, {TokenKind::AmpAmp});
+}
+
+std::unique_ptr<Expr> Parser::parseEquality() {
+    return parseLeftAssociative(&Parser::parseComparison,
+                                {TokenKind::EqualEqual, TokenKind::NotEqual});
+}
+
+std::unique_ptr<Expr> Parser::parseComparison() {
+    return parseLeftAssociative(&Parser::parseAdditive,
+                                {TokenKind::Less, TokenKind::LessEqual,
+                                 TokenKind::Greater, TokenKind::GreaterEqual});
+}
+
+std::unique_ptr<Expr> Parser::parseAdditive() {
+    return parseLeftAssociative(&Parser::parseMultiplicative,
+                                {TokenKind::Plus, TokenKind::Minus});
+}
+
+std::unique_ptr<Expr> Parser::parseMultiplicative() {
+    return parseLeftAssociative(&Parser::parseExponent,
+                                {TokenKind::Star, TokenKind::Slash, TokenKind::Percent});
+}
+
+std::unique_ptr<Expr> Parser::parseExponent() {
+    auto left = parseUnary();
+    if (!match(TokenKind::Caret)) {
+        return left;
+    }
+
+    auto right = parseExponent();
+    auto binary = std::make_unique<BinaryExpr>();
+    binary->op = TokenKind::Caret;
+    binary->span.begin = left->span.begin;
+    binary->span.end = right->span.end;
+    binary->left = std::move(left);
+    binary->right = std::move(right);
+    return binary;
+}
+
+std::unique_ptr<Expr> Parser::parseUnary() {
+    if (check(TokenKind::Minus) || check(TokenKind::Plus) || check(TokenKind::Bang)) {
+        const Token op = advance();
+        auto operand = parseUnary();
+
+        auto unary = std::make_unique<UnaryExpr>();
+        unary->op = op.kind;
+        unary->span.begin = op.span.begin;
+        unary->span.end = operand->span.end;
+        unary->operand = std::move(operand);
+        return unary;
+    }
+
+    return parsePostfix();
+}
+
+std::unique_ptr<Expr> Parser::parsePostfix() {
+    auto expression = parsePrimary();
+
+    while (true) {
+        if (match(TokenKind::LBracket)) {
+            auto index = parseExpression();
+            expect(TokenKind::RBracket, "']'");
+
+            auto indexed = std::make_unique<IndexExpr>();
+            indexed->span.begin = expression->span.begin;
+            indexed->span.end = previous().span.end;
+            indexed->base = std::move(expression);
+            indexed->index = std::move(index);
+            expression = std::move(indexed);
+        } else if (check(TokenKind::LParen)) {
+            auto arguments = parseArguments();
+
+            auto call = std::make_unique<CallExpr>();
+            call->span.begin = expression->span.begin;
+            call->span.end = previous().span.end;
+            call->callee = std::move(expression);
+            call->arguments = std::move(arguments);
+            expression = std::move(call);
+        } else if (check(TokenKind::PlusPlus) || check(TokenKind::MinusMinus)) {
+            const Token op = advance();
+
+            auto postfix = std::make_unique<PostfixExpr>();
+            postfix->op = op.kind;
+            postfix->span.begin = expression->span.begin;
+            postfix->span.end = op.span.end;
+            postfix->operand = std::move(expression);
+            expression = std::move(postfix);
+        } else {
+            break;
+        }
+    }
+
+    return expression;
+}
+
+std::unique_ptr<Expr> Parser::parsePrimary() {
+    if (check(TokenKind::Identifier)) {
+        const Token token = advance();
+        auto identifier = std::make_unique<IdentifierExpr>();
+        identifier->token = token;
+        identifier->name = token.lexeme;
+        identifier->span = token.span;
+        return identifier;
+    }
+
+    if (check(TokenKind::IntegerLiteral)) {
+        const Token token = advance();
+        auto literal = std::make_unique<IntLiteral>();
+        literal->lexeme = token.lexeme;
+        literal->span = token.span;
+        try {
+            literal->value = std::stoll(token.lexeme);
+        } catch (const std::exception&) {
+            errorAt(token, "integer literal is out of range");
+        }
+        return literal;
+    }
+
+    if (check(TokenKind::StringLiteral)) {
+        const Token token = advance();
+        auto literal = std::make_unique<StringLiteral>();
+        literal->lexeme = token.lexeme;
+        literal->span = token.span;
+        return literal;
+    }
+
+    if (check(TokenKind::CharLiteral)) {
+        const Token token = advance();
+        auto literal = std::make_unique<CharLiteral>();
+        literal->lexeme = token.lexeme;
+        literal->span = token.span;
+        return literal;
+    }
+
+    if (check(TokenKind::KwTrue) || check(TokenKind::KwFalse)) {
+        const Token token = advance();
+        auto literal = std::make_unique<BoolLiteral>();
+        literal->value = token.kind == TokenKind::KwTrue;
+        literal->span = token.span;
+        return literal;
+    }
+
+    if (match(TokenKind::LParen)) {
+        auto expression = parseExpression();
+        expect(TokenKind::RParen, "')'");
+        return expression;
+    }
+
+    if (check(TokenKind::LBrace)) {
+        return parseArrayLiteral();
+    }
+
+    errorAt(peek(), "expected an expression");
+    const Token token = advance();
+    auto error = std::make_unique<ErrorExpr>();
+    error->span = token.span;
+    return error;
+}
+
+std::unique_ptr<Expr> Parser::parseArrayLiteral() {
+    auto literal = std::make_unique<ArrayLiteral>();
+    const Token open = expect(TokenKind::LBrace, "'{'");
+    literal->span.begin = open.span.begin;
+
+    if (!check(TokenKind::RBrace)) {
+        do {
+            literal->elements.push_back(parseExpression());
+        } while (match(TokenKind::Comma));
+    }
+
+    expect(TokenKind::RBrace, "'}'");
+    literal->span.end = previous().span.end;
+    return literal;
+}
+
+std::vector<std::unique_ptr<Expr>> Parser::parseArguments() {
+    std::vector<std::unique_ptr<Expr>> arguments;
+    expect(TokenKind::LParen, "'('");
+
+    if (!check(TokenKind::RParen)) {
+        do {
+            arguments.push_back(parseExpression());
+        } while (match(TokenKind::Comma));
+    }
+
+    expect(TokenKind::RParen, "')'");
+    return arguments;
+}
+
+std::unique_ptr<Expr> Parser::parseLeftAssociative(ParseFunction next,
+                                                   std::initializer_list<TokenKind> operators) {
+    auto expression = (this->*next)();
+
+    while (true) {
+        bool matched = false;
+        for (TokenKind op : operators) {
+            if (!check(op)) {
+                continue;
+            }
+
+            const Token opToken = advance();
+            auto right = (this->*next)();
+
+            auto binary = std::make_unique<BinaryExpr>();
+            binary->op = opToken.kind;
+            binary->span.begin = expression->span.begin;
+            binary->span.end = right->span.end;
+            binary->left = std::move(expression);
+            binary->right = std::move(right);
+            expression = std::move(binary);
+            matched = true;
+            break;
+        }
+
+        if (!matched) {
+            break;
+        }
+    }
+
+    return expression;
 }
 
 SourceSpan Parser::spanFrom(const Token& begin, const Token& end) const {
