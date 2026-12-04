@@ -1,0 +1,23 @@
+// A representative B-Minor program: functions, arrays, loops, conditionals,
+// string/char/boolean literals, calls, and index expressions.
+factorial: function integer(n: integer) = {
+    result: integer = 1;
+    for (i: integer = 1; i <= n; i++) {
+        result = result * i;
+    }
+    return result;
+}
+
+main: function void() = {
+    values: array[3] integer = {1, 2, 3};
+    total: integer = 0;
+    for (i: integer = 0; i < 3; i++) {
+        total = total + values[i];
+    }
+    if (total > 0) {
+        print "sum=", total, " fact=", factorial(total), "\n";
+    } else {
+        print "empty\n";
+    }
+    return;
+}
