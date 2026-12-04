@@ -1,0 +1,73 @@
+\section{معماری کلی سامانه}
+\label{sec:architecture}
+
+سامانه از یک خط لولهٔ کلاسیک بخش جلویی کامپایلر پیروی می‌کند:
+
+\begin{center}
+\begin{tikzpicture}[
+    node distance=1.2cm,
+    box/.style={draw, rounded corners, align=center, minimum width=2.6cm,
+                minimum height=0.9cm, fill=blue!5},
+    arrow/.style={-{Latex[length=2mm]}, thick}
+]
+\node[box] (src) {کد منبع\\\lr{B-Minor}};
+\node[box, right=of src] (lex) {تحلیلگر لغوی\\\lr{Lexer}};
+\node[box, right=of lex] (parse) {تحلیلگر نحوی\\\lr{Parser}};
+\node[box, below=of parse] (ast) {درخت نحو\\\lr{AST}};
+\node[box, left=of ast] (err) {تشخیص و\\بازیابی خطا};
+\node[box, left=of err] (hl) {رنگ‌آمیزی\\\lr{ANSI/HTML}};
+
+\draw[arrow] (src) -- (lex);
+\draw[arrow] (lex) -- node[above] {توکن} (parse);
+\draw[arrow] (parse) -- (ast);
+\draw[arrow] (ast) -- (hl);
+\draw[arrow] (parse) -- (err);
+\draw[arrow] (err) -- (hl);
+\end{tikzpicture}
+\end{center}
+
+\subsection{ساختار پوشه‌ها}
+
+\begin{latin}
+\begin{lstlisting}
+include/bminor/
+    SourceLocation.h   Token.h      Lexer.h     Diagnostic.h
+    Ast.h              AstVisitor.h Parser.h    AstPrinter.h
+    NameClassifier.h   Highlight.h  AnsiRenderer.h HtmlRenderer.h
+src/
+    Token.cpp          Lexer.cpp    Diagnostic.cpp
+    Ast.cpp            Parser.cpp   AstPrinter.cpp
+    NameClassifier.cpp Highlight.cpp
+    AnsiRenderer.cpp   HtmlRenderer.cpp main.cpp
+tests/                 unit and CLI tests
+examples/valid/        valid B-Minor programs
+examples/invalid/      recovery examples
+docs/                  lexical-spec.md, grammar.ebnf, grammar.md
+report/                Persian LaTeX report
+\end{lstlisting}
+\end{latin}
+
+\subsection{جریان داده}
+
+تحلیلگر لغوی فایل را به یک بردار از \lr{Token} تبدیل می‌کند. هر توکن شامل
+نوع، لکسِم، بازهٔ موقعیت (فایل، آفست، خط، ستون) و ایندکس یکتاست. توضیحات
+نیز به‌صورت توکن نگهداری می‌شوند تا رنگ‌آمیز بتواند آن‌ها را بازتولید کند؛
+اما تحلیلگر نحوی پیش از مصرف، توکن‌های توضیح را فیلتر می‌کند.
+
+تحلیلگر نحوی با حفظ ایندکس اصلی توکن‌ها، \lr{AST} را می‌سازد. سپس
+\lr{NameClassifier} با پیمایش \lr{AST} نقش هر شناسه را تعیین می‌کند و
+\lr{computeHighlightClasses} کلاس نهایی رنگ هر توکن را محاسبه می‌کند.
+در نهایت یکی از دو مبدل \lr{ANSI} یا \lr{HTML} خروجی را تولید می‌کند.
+
+\subsection{اصول طراحی}
+
+\begin{itemize}
+    \item \textbf{ماژولار بودن:} هر مؤلفه هدر و منبع مستقل دارد و وابستگی
+          بین آن‌ها حداقلی است.
+    \item \textbf{حفظ متن اصلی:} مبدل‌ها بر اساس آفست توکن‌ها کار می‌کنند و
+          فاصله‌ها، توضیحات و قالب‌بندی اصلی را دقیقاً حفظ می‌کنند.
+    \item \textbf{عدم توقف:} خطاهای لغوی و نحوی جمع‌آوری می‌شوند و تحلیل
+          ادامه می‌یابد.
+    \item \textbf{قابلیت توسعه:} فیلد \lr{typeAnnotation} در همهٔ گره‌های
+          \lr{AST} برای فازهای بعدی (تحلیل معنایی) رزرو شده است.
+\end{itemize}

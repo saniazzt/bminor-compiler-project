@@ -1,0 +1,57 @@
+\section{درخت نحو انتزاعی}
+\label{sec:ast}
+
+درخت نحو انتزاعی، ساختار سلسله‌مراتبی برنامه را پس از حذف جزئیات نحوی
+نگه می‌دارد. هر گره یک \lr{SourceSpan} و یک فیلد اختیاری
+\lr{typeAnnotation} دارد. در فاز اول، \lr{typeAnnotation} خالی است و توسط
+تحلیل معنایی فاز دوم پر می‌شود.
+
+\input{figures/ast}
+
+\subsection{گره‌های اصلی}
+
+\begin{table}[h]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{2pt}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\dimexpr\textwidth-4pt\relax}{@{}lY@{}}
+\toprule
+دسته & گره‌ها \\
+\midrule
+اعلان & \lr{VarDecl}, \lr{FunctionDecl}, \lr{Param} \\
+دستور & \lr{BlockStmt}, \lr{VarDeclStmt}, \lr{ExprStmt}, \lr{IfStmt},
+         \lr{ForStmt}, \lr{ReturnStmt}, \lr{PrintStmt} \\
+عبارت & \lr{IntLiteral}, \lr{BoolLiteral}, \lr{CharLiteral},
+         \lr{StringLiteral}, \lr{IdentifierExpr}, \lr{ArrayLiteral},
+         \lr{UnaryExpr}, \lr{BinaryExpr}, \lr{TernaryExpr},
+         \lr{AssignExpr}, \lr{CallExpr}, \lr{IndexExpr}, \lr{PostfixExpr},
+         \lr{ErrorExpr} \\
+\bottomrule
+\end{tabularx}
+\caption{گره‌های \lr{AST} و دسته‌بندی آن‌ها.}
+\end{table}
+
+\subsection{گره‌های برگ و داخلی}
+
+گره‌های برگ نمایندهٔ عناصر پایانی زبان‌اند: شناسه‌ها، اعداد، رشته‌ها،
+کاراکترها و مقادیر بولی. گره‌های داخلی ساختارهای نحوی مانند
+\lr{BinaryExpr}، \lr{IfStmt}، \lr{FunctionDecl}، \lr{CallExpr} و
+\lr{ReturnStmt} را نمایش می‌دهند. هر گرهٔ داخلی فرزندان خود را با
+\lr{unique\_ptr} مالک است.
+
+\subsection{بازدیدکننده}
+
+کلاس \lr{AstVisitor} یک بازدیدکنندهٔ پایه با پیاده‌سازی‌های خالی است.
+هر گره تابع \lr{accept(AstVisitor\&)} دارد که متد \lr{visit} مناسب را
+فراخوانی می‌کند. \lr{AstPrinter} و \lr{NameClassifier} دو پیاده‌سازی
+اصلی هستند. این طراحی بدون \lr{dynamic\_cast}های پراکنده، پیمایش نوع‌دار
+را ممکن می‌کند.
+
+\subsection{موقعیت در کد منبع}
+
+موقعیت هر گره از اولین و آخرین توکن آن گرفته می‌شود. برای نمونه، بازهٔ
+\lr{VarDecl} از توکن نام متغیر تا \lr{;} پایانی است. بازهٔ
+\lr{FunctionDecl} از نام تابع تا \lr{\}} پایانی بدنه یا \lr{;} نمونهٔ
+اولیه است. این اطلاعات برای گزارش خطا با شمارهٔ خط و ستون و برای
+رنگ‌آمیزی دقیق ضروری است.

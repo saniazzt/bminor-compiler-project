@@ -1,0 +1,78 @@
+\section{مدیریت و بازیابی خطا}
+\label{sec:errors}
+
+یکی از اهداف اصلی این فاز، جلوگیری از توقف ناگهانی سامانه روی ورودی
+نامعتبر است. تحلیلگر لغوی و نحوی هر دو خطاها را جمع‌آوری می‌کنند و تحلیل
+را ادامه می‌دهند.
+
+\subsection{مدل تشخیص}
+
+هر تشخیص شامل شدت (\lr{warning} یا \lr{error})، کد پایدار، پیام و بازهٔ
+منبع است. کدهای لغوی با \lr{L} و کدهای نحوی با \lr{P} شروع می‌شوند.
+نمونهٔ خروجی:
+
+\begin{latin}
+\begin{lstlisting}
+examples/invalid/missing_semicolon.bminor:5:5: error[P001]:
+expected ';', found 'y'
+    y: integer = 2;
+    ^
+\end{lstlisting}
+\end{latin}
+
+چاپ خط منبع و کارت (\lr{\textasciicircum}) توسط \lr{DiagnosticEngine::printWithSource}
+انجام می‌شود. تب‌ها در خط کارت با تب بازتولید می‌شوند تا تراز درست بماند.
+
+\subsection{\lr{Panic-Mode Recovery}}
+
+وقتی تحلیلگر نحوی یک توکن غیرمنتظره می‌بیند، پیام ثبت می‌کند و سپس با
+تابع \lr{synchronize} تا یکی از نقاط همگام‌سازی جلو می‌رود:
+
+\begin{itemize}
+    \item \lr{;}
+    \item \lr{\}}
+    \item \lr{if}، \lr{for}، \lr{return}، \lr{print}، \lr{else}
+    \item شروع اعلان: \lr{IDENT ':'}
+\end{itemize}
+
+سپس تحلیل ادامه می‌یابد. قاعدهٔ مهم این است که هر مسیر خطا دست‌کم یک توکن
+مصرف کند یا در توکنی متوقف شود که فراخوانندهٔ بیرونی آن را مصرف خواهد
+کرد. این ویژگی از حلقهٔ بی‌پایان جلوگیری می‌کند.
+
+\subsection{مثال‌های بازیابی}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{@{}lll@{}}
+\toprule
+ورودی & خطا & رفتار \\
+\midrule
+\lr{x: integer = 1 y: integer = 2;} & \lr{;} جاافتاده & ادامه با اعلان دوم \\
+\lr{if (x > 0 \{ ... \}} & \lr{)} جاافتاده & بدنهٔ \lr{then} تحلیل می‌شود \\
+\lr{\{ ; x: integer = 1; \}} & دستور خالی & رد شدن و ادامه \\
+\lr{f: function integer( \{ ... \}} & پارامتر نامعتبر & همگام‌سازی در سطح اعلان \\
+\lr{\{ x: integer = ; y: integer = 2 \}} & چند خطا & هر دو اعلان حفظ می‌شوند \\
+\bottomrule
+\end{tabular}
+\caption{سناریوهای بازیابی پوشش‌داده‌شده توسط آزمون‌ها.}
+\end{table}
+
+\subsection{کدهای خطا}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{@{}ll@{}}
+\toprule
+کد & معنا \\
+\midrule
+\lr{L001} & کاراکتر ناشناخته یا عملگر ناقص \\
+\lr{L002} & رشتهٔ بسته‌نشده \\
+\lr{L003} & کاراکتر بسته‌نشده \\
+\lr{L004} & توضیح بلوکی بسته‌نشده \\
+\lr{L005} & رشتهٔ بیش از ۲۵۶ کاراکتر \\
+\lr{L006} & کاراکتر با طول نامعتبر \\
+\lr{P001} & خطای نحوی عمومی \\
+\bottomrule
+\end{tabular}
+\caption{کدهای تشخیص فاز اول.}
+\end{table}

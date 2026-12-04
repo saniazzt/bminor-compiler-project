@@ -1,0 +1,74 @@
+\section{آزمون و ارزیابی}
+\label{sec:testing}
+
+آزمون‌ها با \lr{CTest} اجرا می‌شوند و شامل آزمون‌های واحد و آزمون‌های
+خط فرمان‌اند. برای ساخت و اجرا:
+
+\begin{latin}
+\begin{lstlisting}
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
+cmake --build build -j 4
+ctest --test-dir build --output-on-failure
+\end{lstlisting}
+\end{latin}
+
+\subsection{ماتریس آزمون}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{@{}ll@{}}
+\toprule
+آزمون & پوشش \\
+\midrule
+\lr{bminor\_tests} & موقعیت منبع، تشخیص و چاپ خط/کارت \\
+\lr{bminor\_lexer\_tests} & شناسه، کلمهٔ کلیدی، عملگر، طولانی‌ترین تطبیق \\
+\lr{bminor\_lexer\_literal\_tests} & رشته، کاراکتر، توضیح، خطاهای لغوی \\
+\lr{bminor\_ast\_tests} & گره‌ها، بازه‌ها، بازدیدکننده \\
+\lr{bminor\_parser\_decl\_tests} & متغیر عمومی، آرایه، تابع، نمونهٔ اولیه \\
+\lr{bminor\_parser\_expr\_tests} & اولویت، شرکت‌پذیری، فراخوانی، نمایه \\
+\lr{bminor\_parser\_stmt\_tests} & بلوک، \lr{if/else}، \lr{for}، \lr{return}، \lr{print} \\
+\lr{bminor\_parser\_recovery\_tests} & بازیابی \lr{;}، \lr{)}، توکن سرگردان، چند خطا \\
+\lr{bminor\_name\_classifier\_tests} & تمایز تابع/متغیر و حوزه‌ها \\
+\lr{bminor\_highlighter\_tests} & \lr{ANSI}، \lr{HTML}، فرار کاراکتر، توضیح، خطا \\
+\lr{bminor\_highlight\_ansi\_cli} & خروجی \lr{ANSI} از خط فرمان \\
+\lr{bminor\_highlight\_html\_cli} & خروجی \lr{HTML} از خط فرمان \\
+\lr{bminor\_tokens\_cli} & چاپ جریان توکن \\
+\bottomrule
+\end{tabular}
+\caption{آزمون‌های خودکار و حوزهٔ پوشش.}
+\end{table}
+
+\subsection{نمونهٔ اجرای آزمون‌ها}
+
+\begin{latin}
+\begin{lstlisting}
+Test project build
+    Start 1: bminor_tests
+1/13 Test #1: bminor_tests .....................   Passed
+...
+13/13 Test #13: bminor_tokens_cli ................   Passed
+
+100% tests passed, 0 tests failed out of 13
+\end{lstlisting}
+\end{latin}
+
+\subsection{نگاشت به معیارهای پروژه}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{@{}ll@{}}
+\toprule
+معیار & شواهد \\
+\midrule
+تحلیلگر لغوی (۲۰) & آزمون‌های شناسه، عدد، رشته، کاراکتر، توضیح، خطا \\
+تعریف رسمی توکن‌ها (۱۰) & \lr{docs/lexical-spec.md} و جدول عبارات منظم \\
+گرامر و تحلیلگر نحوی (۲۵) & \lr{docs/grammar.ebnf}، \lr{docs/grammar.md}، آزمون‌های پارسر \\
+طراحی و تولید \lr{AST} (۱۵) & گره‌های نوع‌دار، بازه‌ها، \lr{AstPrinter}، آزمون‌ها \\
+مدیریت و بازیابی خطا (۱۰) & \lr{panic-mode}، چاپ خط/کارت، سناریوهای متعدد \\
+رنگ‌آمیزی نحوی (۱۰) & \lr{NameClassifier}، تمایز تابع/متغیر، دو مبدل \\
+قالب خروجی (۵) & \lr{ANSI} و \lr{HTML/CSS} مستقل \\
+کیفیت و مستندات (۵) & ساختار ماژولار، \lr{CMake}، \lr{CI}، گزارش فارسی \\
+\bottomrule
+\end{tabular}
+\caption{نگاشت پیاده‌سازی به معیارهای ارزیابی فاز اول.}
+\end{table}

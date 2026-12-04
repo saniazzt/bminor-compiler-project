@@ -26,3 +26,6 @@ report/main.synctex.gz
 *.lib
 *.exe
 *.dSYM/
+
+# LaTeX intermediate artifacts
+report/*.xdv

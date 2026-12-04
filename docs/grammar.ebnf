@@ -1,0 +1,86 @@
+(* ------------------------------------------------------------------------- *)
+(* B-Minor grammar accepted by the Phase 1 parser.                           *)
+(* Terminals are written in double quotes. Repetition is EBNF { ... }.       *)
+(* The grammar is right-recursive / iterative and contains no left recursion. *)
+(* ------------------------------------------------------------------------- *)
+
+program        = { top_decl } EOF ;
+
+top_decl       = IDENT ":" top_decl_tail ;
+
+top_decl_tail  = type [ "=" expr ] ";"
+               | "function" type "(" [ param_list ] ")" function_body ;
+
+function_body  = "=" block
+               | ";" ;
+
+param_list     = param { "," param } ;
+param          = IDENT ":" type ;
+
+type           = "integer"
+               | "boolean"
+               | "char"
+               | "string"
+               | "void"
+               | "array" "[" INTEGER "]" type ;
+
+block          = "{" { statement } "}" ;
+
+statement      = block
+               | if_statement
+               | for_statement
+               | return_statement
+               | print_statement
+               | local_decl
+               | expr_statement ;
+
+if_statement   = "if" "(" expr ")" statement [ "else" statement ] ;
+
+for_statement  = "for" "(" for_init ";" [ expr ] ";" [ expr ] ")" statement ;
+
+for_init       = local_decl_without_semi
+               | [ expr ] ;
+
+local_decl     = local_decl_without_semi ";" ;
+
+local_decl_without_semi
+               = IDENT ":" type [ "=" expr ] ;
+
+return_statement = "return" [ expr ] ";" ;
+
+print_statement  = "print" [ expr { "," expr } ] ";" ;
+
+expr_statement   = expr ";" ;
+
+expr           = assignment ;
+
+assignment     = ternary [ assign_op assignment ] ;
+assign_op      = "=" | "+=" | "-=" | "*=" | "/=" | "%=" | "^=" ;
+
+ternary        = logical_or [ "?" expr ":" ternary ] ;
+
+logical_or     = logical_and { "||" logical_and } ;
+logical_and    = equality { "&&" equality } ;
+equality       = comparison { ( "==" | "!=" ) comparison } ;
+comparison     = additive { ( "<" | "<=" | ">" | ">=" ) additive } ;
+additive       = multiplicative { ( "+" | "-" ) multiplicative } ;
+multiplicative = exponent { ( "*" | "/" | "%" ) exponent } ;
+exponent       = unary [ "^" exponent ] ;
+
+unary          = ( "-" | "+" | "!" ) unary
+               | postfix ;
+
+postfix        = primary { "[" expr "]" | "(" [ arg_list ] ")" | "++" | "--" } ;
+
+primary        = IDENT
+               | INTEGER
+               | STRING
+               | CHAR
+               | "true"
+               | "false"
+               | "(" expr ")"
+               | array_literal ;
+
+arg_list       = expr { "," expr } ;
+
+array_literal  = "{" [ expr { "," expr } ] "}" ;

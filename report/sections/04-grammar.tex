@@ -1,0 +1,119 @@
+\section{گرامر \lr{B-Minor}}
+\label{sec:grammar}
+
+گرامر کامل زبان در فایل \lr{docs/grammar.ebnf} نگهداری می‌شود. خلاصهٔ آن در
+ادامه آمده است. گرامر به‌گونه‌ای نوشته شده که بازگشت چپ نداشته باشد و برای
+تحلیل بازگشتی نزولی مناسب باشد.
+
+\begin{latin}
+\begin{lstlisting}
+program        = { top_decl } EOF ;
+top_decl       = IDENT ":" top_decl_tail ;
+top_decl_tail  = type [ "=" expr ] ";"
+               | "function" type "(" [ param_list ] ")" function_body ;
+function_body  = "=" block | ";" ;
+param_list     = param { "," param } ;
+param          = IDENT ":" type ;
+
+type           = "integer" | "boolean" | "char" | "string"
+               | "void" | "array" "[" INTEGER "]" type ;
+
+block          = "{" { statement } "}" ;
+statement      = block | if_statement | for_statement
+               | return_statement | print_statement
+               | local_decl | expr_statement ;
+
+if_statement   = "if" "(" expr ")" statement [ "else" statement ] ;
+for_statement  = "for" "(" for_init ";" [ expr ] ";" [ expr ] ")" statement ;
+for_init       = local_decl_without_semi | [ expr ] ;
+local_decl     = local_decl_without_semi ";" ;
+local_decl_without_semi = IDENT ":" type [ "=" expr ] ;
+return_statement = "return" [ expr ] ";" ;
+print_statement  = "print" [ expr { "," expr } ] ";" ;
+expr_statement   = expr ";" ;
+
+expr           = assignment ;
+assignment     = ternary [ assign_op assignment ] ;
+assign_op      = "=" | "+=" | "-=" | "*=" | "/=" | "%=" | "^=" ;
+ternary        = logical_or [ "?" expr ":" ternary ] ;
+logical_or     = logical_and { "||" logical_and } ;
+logical_and    = equality { "&&" equality } ;
+equality       = comparison { ( "==" | "!=" ) comparison } ;
+comparison     = additive { ( "<" | "<=" | ">" | ">=" ) additive } ;
+additive       = multiplicative { ( "+" | "-" ) multiplicative } ;
+multiplicative = exponent { ( "*" | "/" | "%" ) exponent } ;
+exponent       = unary [ "^" exponent ] ;
+unary          = ( "-" | "+" | "!" ) unary | postfix ;
+postfix        = primary { "[" expr "]" | "(" [ arg_list ] ")"
+                           | "++" | "--" } ;
+primary        = IDENT | INTEGER | STRING | CHAR
+               | "true" | "false" | "(" expr ")" | array_literal ;
+arg_list       = expr { "," expr } ;
+array_literal  = "{" [ expr { "," expr } ] "}" ;
+\end{lstlisting}
+\end{latin}
+
+\subsection{حذف بازگشت چپ}
+
+گرامر طبیعی عبارات ریاضی دارای بازگشت چپ است:
+
+\begin{latin}
+\begin{lstlisting}
+additive = additive ( "+" | "-" ) multiplicative | multiplicative ;
+\end{lstlisting}
+\end{latin}
+
+این قاعده با تکرار معادل زیر جایگزین می‌شود:
+
+\begin{latin}
+\begin{lstlisting}
+additive = multiplicative { ( "+" | "-" ) multiplicative } ;
+\end{lstlisting}
+\end{latin}
+
+همین تبدیل برای \lr{||}، \lr{\&\&}، تساوی، مقایسه، جمع و ضرب اعمال شده
+است. عملگرهای \lr{\textasciicircum} و انتساب راست‌شرکت‌اند و با بازگشت راست نوشته
+می‌شوند که برای تحلیل بازگشتی نزولی بی‌خطر است.
+
+\subsection{\lr{FIRST/FOLLOW} و تصمیم \lr{LL(2)}}
+
+تنها جایی که یک توکن lookahead کافی نیست، تمایز میان اعلان محلی و عبارت
+است:
+
+\begin{latin}
+\begin{lstlisting}
+statement = ... | local_decl | expr_statement ;
+local_decl = IDENT ":" type ... ;
+\end{lstlisting}
+\end{latin}
+
+هر دو با \lr{IDENT} شروع می‌شوند. تحلیلگر با دو توکن lookahead تصمیم
+می‌گیرد: اگر \lr{IDENT ':'} باشد، اعلان محلی است؛ در غیر این صورت عبارت
+است. همین قاعده در \lr{for\_init} نیز استفاده می‌شود.
+
+\begin{table}[h]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{2pt}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\dimexpr\textwidth-4pt\relax}{@{}lYY@{}}
+\toprule
+غیرپایانه & \lr{FIRST} & \lr{FOLLOW} \\
+\midrule
+\lr{program} & \lr{IDENT, EOF} & \lr{EOF} \\
+\lr{top\_decl} & \lr{IDENT} & \lr{IDENT, EOF} \\
+\lr{type} & \lr{integer, boolean, char, string, void, array} &
+\lr{IDENT, (, ), ,, ;, =} \\
+\lr{block} & \lr{\{} & \lr{\}, IDENT, if, for, return, print} \\
+\lr{statement} & \lr{\{}, if, for, return, print, IDENT &
+\lr{\}, if, else, for, return, print, IDENT} \\
+\lr{expr} & \lr{IDENT, INTEGER, STRING, CHAR, true, false, (, \{} &
+\lr{;, ), ], ,, :, \}} \\
+\bottomrule
+\end{tabularx}
+\caption{خلاصهٔ \lr{FIRST/FOLLOW} برای غیرپایانه‌های اصلی.}
+\end{table}
+
+تعارض \lr{dangling else} با اتصال \lr{else} به نزدیک‌ترین \lr{if} بدون
+\lr{else} حل می‌شود. این تصمیم با رفتار استاندارد زبان‌های خانوادهٔ \lr{C}
+هم‌راستاست.

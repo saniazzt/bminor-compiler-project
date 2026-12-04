@@ -1,0 +1,35 @@
+\begin{figure}[h]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+    grow=right,
+    level distance=3.2cm,
+    level 1/.style={sibling distance=1.5cm},
+    level 2/.style={sibling distance=1.1cm},
+    level 3/.style={sibling distance=0.9cm},
+    every node/.style={draw, rounded corners, align=left,
+                        font=\ttfamily\scriptsize, fill=blue!4,
+                        inner sep=3pt},
+    edge from parent/.style={draw, -{Latex[length=1.5mm]}}
+]
+\node {Program}
+    child { node {FunctionDecl\\factorial}
+        child { node {ReturnType\\integer} }
+        child { node {Param\\n : integer} }
+        child { node {BlockStmt}
+            child { node {VarDeclStmt\\result} }
+            child { node {ForStmt}
+                child { node {VarDeclStmt\\i} }
+                child { node {BinaryExpr\\<} }
+                child { node {PostfixExpr\\++} }
+                child { node {BlockStmt}
+                    child { node {ExprStmt\\AssignExpr} }
+                }
+            }
+            child { node {ReturnStmt\\IdentifierExpr} }
+        }
+    };
+\end{tikzpicture}%
+}
+\caption{نمونه‌ای از \lr{AST} برای تابع \lr{factorial}.}
+\end{figure}

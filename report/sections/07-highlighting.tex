@@ -1,0 +1,93 @@
+\section{رنگ‌آمیزی نحوی}
+\label{sec:highlighting}
+
+رنگ‌آمیزی این پروژه بر پایهٔ \lr{AST} است، نه تطبیق عبارات منظم. دلیل
+روشن است: یک شناسه ممکن است در یک مکان متغیر و در مکان دیگر نام تابع
+باشد. تحلیل صرفاً لغوی نمی‌تواند این تفاوت را تشخیص دهد.
+
+\subsection{تعیین نقش نام‌ها}
+
+کلاس \lr{NameClassifier} با پیمایش \lr{AST} یک پشتهٔ حوزه نگه می‌دارد.
+هنگام دیدن \lr{VarDecl} یا \lr{Param}، نام را به‌عنوان متغیر اعلان
+می‌کند. هنگام دیدن \lr{FunctionDecl}، نام را به‌عنوان تابع اعلان می‌کند.
+در \lr{CallExpr}، نام فراخوانی‌شده به‌عنوان تابع علامت می‌خورد. سایر
+شناسه‌ها با جست‌وجو در پشتهٔ حوزه تعیین می‌شوند. اگر نامی پیدا نشود،
+به‌صورت محافظه‌کارانه متغیر در نظر گرفته می‌شود.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{@{}lll@{}}
+\toprule
+دسته & کلاس \lr{CSS} & رنگ پیشنهادی \\
+\midrule
+کلمات کلیدی & \lr{kw} & آبی پررنگ \\
+نام نوع‌ها & \lr{type} & فیروزه‌ای \\
+شناسه‌های متغیر & \lr{ident} & پیش‌فرض تیره \\
+نام توابع & \lr{func} & طلایی/زرد \\
+اعداد صحیح & \lr{lit num} & نارنجی \\
+رشته‌ها & \lr{lit str} & سبز گرم \\
+کاراکترها & \lr{lit chr} & سبز گرم \\
+مقادیر بولی & \lr{lit bool} & نارنجی \\
+عملگرها & \lr{op} & خاکستری روشن \\
+توضیحات & \lr{comment} & خاکستری کم‌رنگ، ایتالیک \\
+خطاها & \lr{error} & قرمز، زیرخط‌دار \\
+جداکننده‌ها & \lr{punct} & خاکستری \\
+\bottomrule
+\end{tabular}
+\caption{کلاس‌های رنگ‌آمیزی و نگاشت آن‌ها.}
+\end{table}
+
+\subsection{تولید خروجی \lr{ANSI}}
+
+مبدل \lr{ANSI} متن اصلی را با حفظ دقیق فاصله‌ها بازتولید می‌کند. برای هر
+توکن، ابتدا فاصلهٔ میان توکن قبلی و توکن جاری از متن اصلی کپی می‌شود، سپس
+کد رنگ مناسب تزریق می‌شود، لکسِم چاپ می‌شود و در پایان \lr{\textbackslash
+e[0m} برای بازنشانی رنگ قرار می‌گیرد. برای نمونه:
+
+\begin{latin}
+\begin{lstlisting}
+\033[1;34mfunction\033[0m \033[36minteger\033[0m
+\033[33mfactorial\033[0m(\033[0mn\033[0m: \033[36minteger\033[0m)
+\end{lstlisting}
+\end{latin}
+
+\subsection{تولید خروجی \lr{HTML/CSS}}
+
+مبدل \lr{HTML} یک سند کامل و مستقل تولید می‌کند که شامل یک بلوک
+\lr{<pre class="bminor">}\allowbreak\lr{<code>} است. هر توکن درون یک
+\lr{<span class="...">} قرار می‌گیرد. کاراکترهای ویژهٔ \lr{HTML} مانند
+\lr{\&}، \lr{<}، \lr{>}، \lr{"} و \lr{'} به‌درستی فرار داده می‌شوند.
+استایل به‌صورت پیش‌فرض جاسازی می‌شود و می‌توان با گزینهٔ
+\lr{--stylesheet} یک فایل \lr{CSS} خارجی را نیز پیوند داد. خروجی هیچ
+وابستگی به \lr{JavaScript} ندارد.
+
+نمونهٔ خروجی:
+
+\begin{latin}
+\begin{lstlisting}[language=HTML]
+<pre class="bminor"><code>
+<span class="kw">if</span> (<span class="ident">x</span>
+<span class="op">&gt;</span> <span class="lit num">0</span>) {
+  <span class="func">print</span> <span class="lit str">"ok\n"</span>;
+}
+</code></pre>
+\end{lstlisting}
+\end{latin}
+
+\subsection{حفظ متن اصلی}
+
+مبدل‌ها از آفست بایتی توکن‌ها استفاده می‌کنند، نه از بازسازی متن. بنابراین
+توضیحات، فاصله‌های چندگانه، تب‌ها و خطوط جدید دقیقاً همان‌طور که در فایل
+بوده‌اند باقی می‌مانند. این ویژگی برای IDE و برای مقایسهٔ خروجی با کد
+اصلی ضروری است.
+
+\subsection{رابط خط فرمان}
+
+\begin{latin}
+\begin{lstlisting}
+bminor highlight examples/valid/full.bminor
+bminor highlight --format html --out out.html examples/valid/full.bminor
+bminor highlight --format html --stylesheet custom.css \
+                 --out out.html examples/valid/full.bminor
+\end{lstlisting}
+\end{latin}

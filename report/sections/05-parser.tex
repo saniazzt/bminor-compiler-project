@@ -1,0 +1,75 @@
+\section{تحلیلگر نحوی}
+\label{sec:parser}
+
+تحلیلگر نحوی یک \lr{Recursive-Descent Parser} است. برای هر غیرپایانه یک
+تابع وجود دارد و هر تابع، توکن‌های پیشرو را مصرف می‌کند. این روش برای
+گرامر \lr{LL} مناسب است و خطاها را می‌توان بدون استفاده از استثنا مدیریت
+کرد.
+
+\subsection{توکن‌های پیشرو}
+
+کلاس \lr{Parser} یک بردار از توکن‌ها، موقعیت فعلی و یک ارجاع به
+\lr{DiagnosticEngine} نگه می‌دارد. توابع کمکی اصلی عبارت‌اند از:
+
+\begin{itemize}
+    \item \lr{peek(n)}: توکن \lr{n} واحد جلوتر را بدون مصرف برمی‌گرداند.
+    \item \lr{check(kind)}: بررسی نوع توکن فعلی.
+    \item \lr{match(kind)}: در صورت تطبیق، توکن را مصرف می‌کند.
+    \item \lr{expect(kind, what)}: در صورت تطبیق مصرف می‌کند؛ در غیر این
+          صورت پیام \lr{expected ...} ثبت می‌کند.
+    \item \lr{advance()}: توکن فعلی را مصرف می‌کند.
+\end{itemize}
+
+\subsection{ساخت اعلان‌ها}
+
+تابع \lr{parseTopDecl} ابتدا یک شناسه و سپس \lr{:} را انتظار دارد. اگر
+توکن بعدی \lr{function} باشد، اعلان تابع ساخته می‌شود؛ در غیر این صورت
+یک اعلان متغیر عمومی یا آرایه. اعلان تابع شامل نوع بازگشتی، فهرست
+پارامترها و بدنه است. نمونهٔ اولیه (\lr{prototype}) با \lr{;} تمام می‌شود
+و بدنه ندارد.
+
+\subsection{عبارات}
+
+عبارات با زنجیرهٔ اولویت زیر تحلیل می‌شوند:
+
+\begin{latin}
+\begin{lstlisting}
+assignment -> ternary [ assign_op assignment ]
+ternary -> logical_or [ "?" expr ":" ternary ]
+logical_or -> logical_and { "||" logical_and }
+logical_and -> equality { "&&" equality }
+equality -> comparison { ( "==" | "!=" ) comparison }
+comparison -> additive { ( "<" | "<=" | ">" | ">=" ) additive }
+additive -> multiplicative { ( "+" | "-" ) multiplicative }
+multiplicative -> exponent { ( "*" | "/" | "%" ) exponent }
+exponent -> unary [ "^" exponent ]
+unary -> ( "-" | "+" | "!" ) unary | postfix
+postfix -> primary { "[" expr "]" | "(" [ arg_list ] ")" | "++" | "--" }
+\end{lstlisting}
+\end{latin}
+
+عملگر \lr{\textasciicircum} راست‌شرکت است و انتساب نیز راست‌شرکت است. برای مثال
+\lr{2 \textasciicircum{} 3 \textasciicircum{} 2} به‌صورت
+\lr{2 \textasciicircum{} (3 \textasciicircum{} 2)} تحلیل می‌شود و
+\lr{a = b = 3} به‌صورت \lr{a = (b = 3)}.
+
+\subsection{گره‌های \lr{AST}}
+
+هر تابع تحلیل نحوی یک \lr{unique\_ptr} به گرهٔ متناظر برمی‌گرداند. بازهٔ
+منبع هر گره از ابتدای اولین توکن تا انتهای آخرین توکن محاسبه می‌شود.
+برای نمونه، \lr{BinaryExpr} بازهٔ چپ‌ترین عملوند تا راست‌ترین عملوند را
+نگه می‌دارد. این بازه‌ها بعداً برای گزارش خطا و رنگ‌آمیزی استفاده
+می‌شوند.
+
+\subsection{مدیریت \lr{else}}
+
+در گرامر \lr{if}، عبارت \lr{else} به نزدیک‌ترین \lr{if} بدون \lr{else}
+متصل می‌شود. پیاده‌سازی با مصرف \lr{else} بلافاصله پس از بدنهٔ
+\lr{then} این رفتار را تضمین می‌کند. آزمون \lr{ElseBindsToNearestIf} این
+ویژگی را بررسی می‌کند.
+
+\subsection{خطاهای نحوی}
+
+هر خطای نحوی با کد \lr{P001} و بازهٔ توکن جاری ثبت می‌شود. تحلیلگر سپس
+با \lr{synchronize} تا یک نقطهٔ همگام‌سازی جلو می‌رود و ادامه می‌دهد.
+جزئیات این فرایند در بخش \ref{sec:errors} آمده است.

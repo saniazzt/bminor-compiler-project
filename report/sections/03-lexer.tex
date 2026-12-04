@@ -1,0 +1,78 @@
+\section{تحلیل لغوی}
+\label{sec:lexer}
+
+تحلیلگر لغوی جریان کاراکترها را به دنباله‌ای از توکن‌های نوعدار تبدیل
+می‌کند. هر توکن حداقل شامل نوع، لکسِم و موقعیت در کد منبع است. موقعیت شامل
+نام فایل، آفست بایتی، شمارهٔ خط و شمارهٔ ستون است.
+
+\subsection{عبارات منظم توکن‌ها}
+
+\begin{table}[h]
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}lll@{}}
+\toprule
+دسته & نمونه & عبارت منظم \\
+\midrule
+کلمات کلیدی & \lr{if, return, function} & مجموعهٔ متناهی \\
+شناسه & \lr{myVar, \_count, x1} &
+\lr{\texttt{[A-Za-z\_][A-Za-z0-9\_]*}} \\
+عدد صحیح & \lr{42, 0, 123} & \lr{\texttt{[0-9]+}} \\
+رشته & \lr{"hello\textbackslash n"} &
+\lr{\texttt{"([\textasciicircum{}"\textbackslash{}\textbackslash{}\textbackslash{}n]|\textbackslash{}\textbackslash{}.[\textasciicircum{}"\textbackslash{}\textbackslash{}\textbackslash{}n])*"}} \\
+کاراکتر & \lr{'a', '\textbackslash n'} &
+\lr{\texttt{'([\textasciicircum{}'\textbackslash{}\textbackslash{}\textbackslash{}n]|\textbackslash{}\textbackslash{}.[\textasciicircum{}'\textbackslash{}\textbackslash{}\textbackslash{}n])'}} \\
+توضیح یک‌خطی & \lr{// text} &
+\lr{\texttt{//[\textasciicircum{}\textbackslash{}n]*}} \\
+توضیح بلوکی & \lr{/* text */} &
+\lr{\texttt{/\textbackslash{}*([\textasciicircum{}*]|\textbackslash{}*+[\textasciicircum{}*/])*\textbackslash{}*+/}} \\
+فاصله سفید & فاصله، تب، خط جدید &
+\lr{\texttt{[ \textbackslash{}t\textbackslash{}r\textbackslash{}n]+}} \\
+عملگرها & \lr{+, <=, ==, \&\&} & مجموعهٔ زبان \\
+جداکننده‌ها & \lr{\{ ( ; , :} & مجموعهٔ ساختاری \\
+\bottomrule
+\end{tabular}%
+\caption{دسته‌های توکن و عبارات منظم متناظر.}
+\end{table}
+
+طول رشته و شناسه حداکثر ۲۵۶ کاراکتر است. کاراکتر تنها یک کاراکتر یا یک
+دنبالهٔ گریز می‌پذیرد. رشته و کاراکتر نمی‌توانند خط جدید خام داشته باشند.
+
+\subsection{قاعدهٔ طولانی‌ترین تطبیق}
+
+در هر موقعیت، تحلیگر لغوی بلندترین پیشوندی را انتخاب می‌کند که با یکی از
+قواعد منطبق باشد. بنابراین:
+
+\begin{itemize}
+    \item \lr{<=} یک توکن \lr{LESSEQ} است، نه \lr{LESS} و سپس \lr{ASSIGN}.
+    \item \lr{++} یک توکن \lr{PLUSPLUS} است، نه دو توکن \lr{PLUS}.
+    \item \lr{\&\&} یک توکن \lr{ANDAND} است؛ \lr{\&} تنها نامعتبر است.
+    \item \lr{/* ... */} یک توضیح بلوکی است، نه \lr{SLASH} و \lr{STAR}.
+\end{itemize}
+
+\subsection{اولویت کلمات کلیدی}
+
+هر لکسِم با شکل شناسه ابتدا به‌صورت \lr{IDENT} خوانده می‌شود، سپس در جدول
+کلمات کلیدی جست‌وجو می‌شود. اگر پیدا شود، نوع توکن به کلمهٔ کلیدی تغییر
+می‌کند. بنابراین \lr{if} توکن \lr{KW\_IF} است، اما \lr{ifx} همچنان
+\lr{IDENT} می‌ماند.
+
+\subsection{از عبارت منظم تا \lr{DFA}}
+
+برای هر دستهٔ توکن یک \lr{NFA} تامپسون ساخته می‌شود. سپس همهٔ \lr{NFA}ها با
+یک حالت شروع مشترک ترکیب می‌شوند. با ساخت زیرمجموعه‌ها، \lr{NFA} به
+\lr{DFA} تبدیل می‌شود و در نهایت با الگوریتم \lr{Hopcroft} کمینه می‌شود.
+پیاده‌سازی فعلی دستی است، اما رفتار آن دقیقاً همان مدل است: انتقال‌های
+کاراکتری صریح‌اند، عملگرهای چندکاراکتری ابتدا بررسی می‌شوند و تشخیص کلمهٔ
+کلیدی پس از خواندن شناسه انجام می‌شود.
+
+\subsection{خطاهای لغوی}
+
+تحلیلگر لغوی هرگز متوقف نمی‌شود. برای کاراکتر ناشناخته یک توکن
+\lr{INVALID} تولید می‌کند، پیام \lr{L001} را ثبت می‌کند و یک بایت جلو
+می‌رود. رشته یا کاراکتر بسته‌نشده تا خط جدید ادامه می‌یابد و خطای
+\lr{L002} یا \lr{L003} ثبت می‌شود. توضیح بلوکی بسته‌نشده تا \lr{EOF}
+مصرف می‌شود و \lr{L004} گزارش می‌شود. رشتهٔ بیش از ۲۵۶ کاراکتر خطای
+\lr{L005} و کاراکتر با طول نامناسب خطای \lr{L006} تولید می‌کند.

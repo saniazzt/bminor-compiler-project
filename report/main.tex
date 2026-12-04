@@ -1,0 +1,71 @@
+\documentclass[12pt,a4paper]{article}
+
+\usepackage{amsmath,amssymb}
+\usepackage{geometry}
+\geometry{margin=2.5cm}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{listings}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric}
+\usepackage{hyperref}
+\usepackage{xepersian}
+
+\settextfont[Scale=1.05]{Vazirmatn}
+\setlength{\emergencystretch}{3em}
+
+\lstset{
+    basicstyle=\ttfamily\small,
+    columns=fullflexible,
+    keepspaces=true,
+    frame=single,
+    breaklines=true,
+    showstringspaces=false,
+    tabsize=4
+}
+
+\title{
+    گزارش فاز اول پروژه\\
+    طراحی و پیاده‌سازی بخش جلویی کامپایلر \lr{B-Minor}
+}
+\author{
+    سانیا عزتی\\
+    دانشگاه صنعتی امیرکبیر\\
+    دانشکده ریاضی و علوم کامپیوتر
+}
+\date{پاییز ۱۴۰۵}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+این گزارش پیاده‌سازی فاز اول پروژه درس اصول طراحی کامپایلر را مستند می‌کند.
+سامانه پیاده‌سازی‌شده یک بخش جلویی کامل برای زبان \lr{B-Minor} است و شامل
+تحلیلگر لغوی، تحلیلگر نحوی بازگشتی نزولی، ساخت درخت نحو انتزاعی، بازیابی
+خطا به روش \lr{panic-mode} و رنگ‌آمیزی نحوی وابسته به \lr{AST} در دو قالب
+ترمینال \lr{ANSI} و \lr{HTML/CSS} است. تمام کد اصلی با \lr{C++20} نوشته شده
+و گرامر زبان به‌صورت \lr{EBNF} مستند شده است.
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+\input{sections/01-intro}
+\input{sections/02-architecture}
+\input{sections/03-lexer}
+\input{sections/04-grammar}
+\input{sections/05-parser}
+\input{sections/06-ast}
+\input{sections/07-highlighting}
+\input{sections/08-errors}
+\input{sections/09-testing}
+\input{sections/10-evaluation}
+\input{sections/11-conclusion}
+\input{sections/12-references}
+
+\end{document}
