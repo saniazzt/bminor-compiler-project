@@ -1,5 +1,8 @@
+#include "bminor/AnsiRenderer.h"
 #include "bminor/AstPrinter.h"
 #include "bminor/Diagnostic.h"
+#include "bminor/Highlight.h"
+#include "bminor/HtmlRenderer.h"
 #include "bminor/Lexer.h"
 #include "bminor/Parser.h"
 #include "bminor/Token.h"
@@ -28,7 +31,12 @@ void printUsage(std::ostream& out) {
         << "  tokens      Print the token stream\n"
         << "  ast         Print the abstract syntax tree\n"
         << "  check       Lex and parse a file, printing diagnostics\n"
-        << "  highlight   Print syntax-highlighted source (available in a later commit)\n"
+        << "  highlight   Print AST-aware syntax-highlighted source\n"
+        << "\n"
+        << "Highlight options:\n"
+        << "  --format ansi|html   Output format (default: ansi)\n"
+        << "  --out FILE           Write output to FILE instead of stdout\n"
+        << "  --stylesheet FILE    Add a linked stylesheet to HTML output\n"
         << "\n"
         << "Options:\n"
         << "  -h, --help      Show this help message\n"
@@ -105,6 +113,93 @@ int runCheck(const std::string& path) {
     return diagnostics.hasErrors() ? 1 : 0;
 }
 
+int runHighlight(const std::vector<std::string>& arguments) {
+    std::string path;
+    std::string format = "ansi";
+    std::string outputPath;
+    std::string stylesheet;
+
+    for (std::size_t i = 0; i < arguments.size(); ++i) {
+        const std::string& argument = arguments[i];
+        if (argument == "--format") {
+            if (++i >= arguments.size()) {
+                std::cerr << kProgramName << ": --format requires ansi or html\n";
+                return 2;
+            }
+            format = arguments[i];
+        } else if (argument == "--out") {
+            if (++i >= arguments.size()) {
+                std::cerr << kProgramName << ": --out requires a file path\n";
+                return 2;
+            }
+            outputPath = arguments[i];
+        } else if (argument == "--stylesheet") {
+            if (++i >= arguments.size()) {
+                std::cerr << kProgramName << ": --stylesheet requires a file path\n";
+                return 2;
+            }
+            stylesheet = arguments[i];
+        } else if (!argument.empty() && argument.front() == '-') {
+            std::cerr << kProgramName << ": unknown highlight option '" << argument << "'\n";
+            return 2;
+        } else if (path.empty()) {
+            path = argument;
+        } else {
+            std::cerr << kProgramName << ": highlight accepts exactly one source file\n";
+            return 2;
+        }
+    }
+
+    if (path.empty()) {
+        std::cerr << kProgramName << ": highlight requires a source file\n";
+        return 2;
+    }
+
+    if (format != "ansi" && format != "html") {
+        std::cerr << kProgramName << ": unsupported output format '" << format << "'\n";
+        return 2;
+    }
+
+    std::string source;
+    if (!readFile(path, source)) {
+        std::cerr << kProgramName << ": cannot open '" << path << "'\n";
+        return 2;
+    }
+
+    bminor::DiagnosticEngine diagnostics;
+    diagnostics.setSource(source);
+
+    bminor::Lexer lexer(source, path, diagnostics);
+    const std::vector<bminor::Token> tokens = lexer.tokenize(true);
+    bminor::Parser parser(tokens, diagnostics);
+    const std::unique_ptr<bminor::Program> program = parser.parseProgram();
+
+    diagnostics.printWithSource(std::cerr);
+
+    std::vector<bminor::HighlightClass> classes;
+    if (program) {
+        classes = bminor::computeHighlightClasses(*program, tokens);
+    }
+
+    const std::string rendered =
+        format == "html"
+            ? bminor::renderHtml(source, tokens, classes, path, stylesheet)
+            : bminor::renderAnsi(source, tokens, classes);
+
+    if (outputPath.empty()) {
+        std::cout << rendered;
+    } else {
+        std::ofstream output(outputPath, std::ios::binary);
+        if (!output) {
+            std::cerr << kProgramName << ": cannot write '" << outputPath << "'\n";
+            return 2;
+        }
+        output << rendered;
+    }
+
+    return diagnostics.hasErrors() ? 1 : 0;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -147,6 +242,11 @@ int main(int argc, char** argv) {
             return 2;
         }
         return runCheck(argv[2]);
+    }
+
+    if (command == "highlight") {
+        const std::vector<std::string> arguments(argv + 2, argv + argc);
+        return runHighlight(arguments);
     }
 
     std::cerr << kProgramName << ": unknown or not-yet-implemented command '" << command
