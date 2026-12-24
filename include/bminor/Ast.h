@@ -13,6 +13,7 @@
 namespace bminor {
 
 class AstVisitor;
+struct Symbol;
 
 /// A B-Minor type as written in the source. Array types nest through
 /// `element`; for example `array [5] integer` has kind Array, size 5, and an
@@ -67,6 +68,7 @@ struct VarDecl : Decl {
     std::string name;
     std::unique_ptr<TypeRef> type;
     std::unique_ptr<Expr> initializer;
+    Symbol* symbol{nullptr};
     void accept(AstVisitor& visitor) override;
 };
 
@@ -74,6 +76,7 @@ struct Param : Node {
     Token nameToken;
     std::string name;
     std::unique_ptr<TypeRef> type;
+    Symbol* symbol{nullptr};
     void accept(AstVisitor& visitor) override;
 };
 
@@ -89,6 +92,7 @@ struct FunctionDecl : Decl {
     std::vector<std::unique_ptr<Param>> parameters;
     std::unique_ptr<BlockStmt> body;
     bool isPrototype{false};
+    Symbol* symbol{nullptr};
     void accept(AstVisitor& visitor) override;
 };
 
@@ -151,6 +155,7 @@ struct StringLiteral : Expr {
 struct IdentifierExpr : Expr {
     Token token;
     std::string name;
+    Symbol* symbol{nullptr};
     void accept(AstVisitor& visitor) override;
 };
 

@@ -10,6 +10,7 @@
 namespace bminor {
 
 enum class Severity {
+    Info,
     Warning,
     Error,
 };
@@ -36,6 +37,7 @@ public:
 
     [[nodiscard]] bool hasErrors() const;
     [[nodiscard]] bool hasWarnings() const;
+    [[nodiscard]] bool hasInfos() const;
     [[nodiscard]] bool empty() const;
     [[nodiscard]] std::size_t size() const;
 

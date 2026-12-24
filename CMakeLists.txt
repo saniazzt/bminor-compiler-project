@@ -21,6 +21,8 @@ add_library(bminor_core STATIC
     src/Highlight.cpp
     src/AnsiRenderer.cpp
     src/HtmlRenderer.cpp
+    src/Type.cpp
+    src/SymbolTable.cpp
 )
 
 target_include_directories(bminor_core
