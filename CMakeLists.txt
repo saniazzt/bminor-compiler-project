@@ -23,6 +23,7 @@ add_library(bminor_core STATIC
     src/HtmlRenderer.cpp
     src/Type.cpp
     src/SymbolTable.cpp
+    src/SemanticAnalyzer.cpp
 )
 
 target_include_directories(bminor_core
