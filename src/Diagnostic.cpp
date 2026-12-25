@@ -24,6 +24,13 @@ bool DiagnosticEngine::hasWarnings() const {
                        });
 }
 
+bool DiagnosticEngine::hasInfos() const {
+    return std::any_of(diagnostics_.begin(), diagnostics_.end(),
+                       [](const Diagnostic& diagnostic) {
+                           return diagnostic.severity == Severity::Info;
+                       });
+}
+
 bool DiagnosticEngine::empty() const {
     return diagnostics_.empty();
 }
@@ -104,6 +111,8 @@ void DiagnosticEngine::printWithSource(std::ostream& out) const {
 
 const char* severityName(Severity severity) {
     switch (severity) {
+        case Severity::Info:
+            return "info";
         case Severity::Warning:
             return "warning";
         case Severity::Error:

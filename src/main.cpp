@@ -5,6 +5,8 @@
 #include "bminor/HtmlRenderer.h"
 #include "bminor/Lexer.h"
 #include "bminor/Parser.h"
+#include "bminor/SemanticAnalyzer.h"
+#include "bminor/SymbolTable.h"
 #include "bminor/Token.h"
 
 #include <fstream>
@@ -30,7 +32,9 @@ void printUsage(std::ostream& out) {
         << "Commands:\n"
         << "  tokens      Print the token stream\n"
         << "  ast         Print the abstract syntax tree\n"
-        << "  check       Lex and parse a file, printing diagnostics\n"
+        << "  check       Lex, parse, and type-check a file\n"
+        << "  semantic    Run semantic analysis and print diagnostics\n"
+        << "  symbols     Print the symbol table after semantic analysis\n"
         << "  highlight   Print AST-aware syntax-highlighted source\n"
         << "\n"
         << "Highlight options:\n"
@@ -96,7 +100,7 @@ int runAst(const std::string& path) {
     return diagnostics.hasErrors() ? 1 : 0;
 }
 
-int runCheck(const std::string& path) {
+int runSemanticAnalysis(const std::string& path, bool printSymbols) {
     std::string source;
     if (!readFile(path, source)) {
         std::cerr << kProgramName << ": cannot open '" << path << "'\n";
@@ -107,10 +111,27 @@ int runCheck(const std::string& path) {
     diagnostics.setSource(source);
     bminor::Lexer lexer(source, path, diagnostics);
     bminor::Parser parser(lexer.tokenize(false), diagnostics);
-    parser.parseProgram();
+    const std::unique_ptr<bminor::Program> program = parser.parseProgram();
+
+    bminor::SymbolTable symbols;
+    if (program) {
+        bminor::SemanticAnalyzer analyzer(*program, symbols, diagnostics);
+        analyzer.analyze();
+    }
 
     diagnostics.printWithSource(std::cerr);
+    if (printSymbols && program) {
+        std::cout << symbols.dump();
+    }
     return diagnostics.hasErrors() ? 1 : 0;
+}
+
+int runCheck(const std::string& path) {
+    return runSemanticAnalysis(path, false);
+}
+
+int runSymbols(const std::string& path) {
+    return runSemanticAnalysis(path, true);
 }
 
 int runHighlight(const std::vector<std::string>& arguments) {
@@ -242,6 +263,22 @@ int main(int argc, char** argv) {
             return 2;
         }
         return runCheck(argv[2]);
+    }
+
+    if (command == "semantic") {
+        if (argc < 3) {
+            std::cerr << kProgramName << ": semantic requires a source file\n";
+            return 2;
+        }
+        return runSemanticAnalysis(argv[2], false);
+    }
+
+    if (command == "symbols") {
+        if (argc < 3) {
+            std::cerr << kProgramName << ": symbols requires a source file\n";
+            return 2;
+        }
+        return runSymbols(argv[2]);
     }
 
     if (command == "highlight") {

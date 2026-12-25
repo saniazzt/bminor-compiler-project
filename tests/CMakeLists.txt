@@ -58,6 +58,30 @@ add_executable(bminor_highlighter_tests
 
 target_link_libraries(bminor_highlighter_tests PRIVATE bminor_core)
 
+add_executable(bminor_type_tests
+    test_type.cpp
+)
+
+target_link_libraries(bminor_type_tests PRIVATE bminor_core)
+
+add_executable(bminor_symbol_table_tests
+    test_symbol_table.cpp
+)
+
+target_link_libraries(bminor_symbol_table_tests PRIVATE bminor_core)
+
+add_executable(bminor_semantic_decl_tests
+    test_semantic_decl.cpp
+)
+
+target_link_libraries(bminor_semantic_decl_tests PRIVATE bminor_core)
+
+add_executable(bminor_name_resolution_tests
+    test_name_resolution.cpp
+)
+
+target_link_libraries(bminor_name_resolution_tests PRIVATE bminor_core)
+
 if(MSVC)
     target_compile_options(bminor_tests PRIVATE /W4)
     target_compile_options(bminor_lexer_tests PRIVATE /W4)
@@ -69,6 +93,10 @@ if(MSVC)
     target_compile_options(bminor_parser_recovery_tests PRIVATE /W4)
     target_compile_options(bminor_name_classifier_tests PRIVATE /W4)
     target_compile_options(bminor_highlighter_tests PRIVATE /W4)
+    target_compile_options(bminor_type_tests PRIVATE /W4)
+    target_compile_options(bminor_symbol_table_tests PRIVATE /W4)
+    target_compile_options(bminor_semantic_decl_tests PRIVATE /W4)
+    target_compile_options(bminor_name_resolution_tests PRIVATE /W4)
 else()
     target_compile_options(bminor_tests PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(bminor_lexer_tests PRIVATE -Wall -Wextra -Wpedantic)
@@ -80,6 +108,10 @@ else()
     target_compile_options(bminor_parser_recovery_tests PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(bminor_name_classifier_tests PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(bminor_highlighter_tests PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_options(bminor_type_tests PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_options(bminor_symbol_table_tests PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_options(bminor_semantic_decl_tests PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_options(bminor_name_resolution_tests PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 
 add_test(NAME bminor_tests COMMAND bminor_tests)
@@ -92,6 +124,10 @@ add_test(NAME bminor_parser_stmt_tests COMMAND bminor_parser_stmt_tests)
 add_test(NAME bminor_parser_recovery_tests COMMAND bminor_parser_recovery_tests)
 add_test(NAME bminor_name_classifier_tests COMMAND bminor_name_classifier_tests)
 add_test(NAME bminor_highlighter_tests COMMAND bminor_highlighter_tests)
+add_test(NAME bminor_type_tests COMMAND bminor_type_tests)
+add_test(NAME bminor_symbol_table_tests COMMAND bminor_symbol_table_tests)
+add_test(NAME bminor_semantic_decl_tests COMMAND bminor_semantic_decl_tests)
+add_test(NAME bminor_name_resolution_tests COMMAND bminor_name_resolution_tests)
 
 add_test(NAME bminor_highlight_ansi_cli
     COMMAND bminor highlight ${CMAKE_SOURCE_DIR}/examples/valid/full.bminor
