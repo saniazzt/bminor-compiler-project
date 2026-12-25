@@ -1,5 +1,6 @@
 #include "bminor/Completion.h"
 
+#include <algorithm>
 #include <unordered_set>
 #include <utility>
 
@@ -52,6 +53,24 @@ const Token* CompletionEngine::tokenBefore(const Token* token) const {
         return nullptr;
     }
     return nullptr;
+}
+
+std::string CompletionEngine::prefixAt(std::size_t offset) const {
+    for (const Token& token : tokens_) {
+        if (isSkipped(token.kind)) {
+            continue;
+        }
+        if (offset < token.span.begin.offset || offset > token.span.end.offset) {
+            continue;
+        }
+        if (token.kind != TokenKind::Identifier && !isKeyword(token.kind)) {
+            return {};
+        }
+        const std::size_t length =
+            std::min(offset - token.span.begin.offset, token.lexeme.size());
+        return token.lexeme.substr(0, length);
+    }
+    return {};
 }
 
 std::optional<std::pair<const Token*, std::size_t>> CompletionEngine::enclosingCall(
@@ -156,8 +175,27 @@ std::vector<const Symbol*> CompletionEngine::visibleSymbols(std::size_t offset) 
 
 std::vector<CompletionItem> CompletionEngine::complete(std::size_t offset) const {
     std::vector<CompletionItem> items;
+    const std::string prefix = prefixAt(offset);
+    auto matchesPrefix = [&prefix](const std::string& label) {
+        return label.compare(0, prefix.size(), prefix) == 0;
+    };
+    auto sortItems = [&prefix](std::vector<CompletionItem>& result) {
+        std::sort(result.begin(), result.end(),
+                  [&prefix](const CompletionItem& lhs, const CompletionItem& rhs) {
+                      const bool lhsExact = lhs.label == prefix;
+                      const bool rhsExact = rhs.label == prefix;
+                      if (lhsExact != rhsExact) {
+                          return lhsExact;
+                      }
+                      if (lhs.score != rhs.score) {
+                          return lhs.score > rhs.score;
+                      }
+                      return lhs.label < rhs.label;
+                  });
+    };
 
-    if (contextAt(offset) == CompletionContextKind::TypeName) {
+    const CompletionContextKind context = contextAt(offset);
+    if (context == CompletionContextKind::TypeName) {
         for (const auto& entry :
              std::vector<std::pair<std::string, std::string>>{
                  {"integer", "integer type"},
@@ -167,16 +205,40 @@ std::vector<CompletionItem> CompletionEngine::complete(std::size_t offset) const
                  {"void", "void return type"},
                  {"array", "array[N] element-type"},
              }) {
+            if (!matchesPrefix(entry.first)) {
+                continue;
+            }
             CompletionItem item;
             item.label = entry.first;
             item.kind = "type";
             item.detail = entry.second;
+            item.score = entry.first == prefix ? 100 : 10;
             items.push_back(std::move(item));
         }
+        sortItems(items);
         return items;
     }
 
+    std::optional<Type> expectedType;
+    if (context == CompletionContextKind::CallArgument) {
+        const auto call = enclosingCall(offset);
+        if (call.has_value()) {
+            const auto calleeSymbol = symbols_.symbolForToken(*call->first);
+            if (calleeSymbol != nullptr && calleeSymbol->kind == SymbolKind::Function &&
+                call->second < calleeSymbol->parameterTypes.size()) {
+                expectedType = calleeSymbol->parameterTypes[call->second];
+            }
+        }
+    }
+
     for (const Symbol* symbol : visibleSymbols(offset)) {
+        if (!matchesPrefix(symbol->name)) {
+            continue;
+        }
+        if (expectedType.has_value() && symbol->type != *expectedType) {
+            continue;
+        }
+
         CompletionItem item;
         item.label = symbol->name;
         item.kind = symbolKindName(symbol->kind);
@@ -184,9 +246,35 @@ std::vector<CompletionItem> CompletionEngine::complete(std::size_t offset) const
         item.detail = symbol->kind == SymbolKind::Function
                           ? symbol->signatureString()
                           : symbol->type.toString();
+        item.score = (symbol->scope ? symbol->scope->depth : 0) * 10;
+        if (symbol->kind == SymbolKind::Parameter) {
+            item.score += 5;
+        } else if (symbol->kind == SymbolKind::Variable) {
+            item.score += 4;
+        } else {
+            item.score += 2;
+        }
+        if (expectedType.has_value()) {
+            item.score += 50;
+        }
         items.push_back(std::move(item));
     }
 
+    if (!expectedType.has_value() || *expectedType == Type::boolean()) {
+        for (const std::string& literal : {"true", "false"}) {
+            if (matchesPrefix(literal)) {
+                CompletionItem item;
+                item.label = literal;
+                item.kind = "literal";
+                item.type = Type::boolean();
+                item.detail = "boolean literal";
+                item.score = 6;
+                items.push_back(std::move(item));
+            }
+        }
+    }
+
+    sortItems(items);
     return items;
 }
 

@@ -40,6 +40,7 @@ private:
         std::size_t offset) const;
     [[nodiscard]] const Token* previousSignificantToken(std::size_t offset) const;
     [[nodiscard]] const Token* tokenBefore(const Token* token) const;
+    [[nodiscard]] std::string prefixAt(std::size_t offset) const;
 
     const SymbolTable& symbols_;
     const std::vector<Token>& tokens_;
