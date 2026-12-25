@@ -147,6 +147,10 @@ void SemanticAnalyzer::scanFunctionBody(FunctionDecl& declaration, Symbol* symbo
     for (const auto& parameter : declaration.parameters) {
         const Type parameterType =
             parameter->type ? Type::from(*parameter->type) : Type::error();
+        if (parameterType.isVoid()) {
+            report(Severity::Error, "T010", "a parameter cannot have type void",
+                   parameter->span);
+        }
         Symbol* parameterSymbol =
             declareInScope(functionScope, parameter->nameToken, SymbolKind::Parameter,
                            parameterType, true);
@@ -281,7 +285,12 @@ void SemanticAnalyzer::resolveStatement(Stmt& statement, Scope* scope) {
     }
     if (auto* ifStatement = dynamic_cast<IfStmt*>(&statement)) {
         if (ifStatement->condition) {
-            resolveExpr(*ifStatement->condition, scope);
+            const Type conditionType = resolveExpr(*ifStatement->condition, scope);
+            if (!conditionType.isError() && conditionType != Type::boolean()) {
+                report(Severity::Error, "T006",
+                       "if condition must be boolean",
+                       ifStatement->condition->span);
+            }
         }
         if (ifStatement->thenBranch) {
             resolveStatement(*ifStatement->thenBranch, scope);
@@ -297,7 +306,12 @@ void SemanticAnalyzer::resolveStatement(Stmt& statement, Scope* scope) {
             resolveStatement(*forStatement->init, forScope);
         }
         if (forStatement->condition) {
-            resolveExpr(*forStatement->condition, forScope);
+            const Type conditionType = resolveExpr(*forStatement->condition, forScope);
+            if (!conditionType.isError() && conditionType != Type::boolean()) {
+                report(Severity::Error, "T006",
+                       "for condition must be boolean",
+                       forStatement->condition->span);
+            }
         }
         if (forStatement->step) {
             resolveExpr(*forStatement->step, forScope);
@@ -308,8 +322,28 @@ void SemanticAnalyzer::resolveStatement(Stmt& statement, Scope* scope) {
         return;
     }
     if (auto* returnStatement = dynamic_cast<ReturnStmt*>(&statement)) {
-        if (returnStatement->value) {
-            resolveExpr(*returnStatement->value, scope);
+        const Type returnType =
+            returnStatement->value ? resolveExpr(*returnStatement->value, scope)
+                                   : Type::voidType();
+        if (!currentReturnType_.isError()) {
+            if (currentReturnType_.isVoid()) {
+                if (returnStatement->value) {
+                    report(Severity::Error, "T005",
+                           "void function cannot return a value",
+                           returnStatement->span);
+                }
+            } else if (!returnStatement->value) {
+                report(Severity::Error, "T005",
+                       "missing return value in function returning " +
+                           currentReturnType_.toString(),
+                       returnStatement->span);
+            } else if (!returnType.isError() && returnType != currentReturnType_) {
+                report(Severity::Error, "T005",
+                       "return type mismatch: expected " +
+                           currentReturnType_.toString() + ", found " +
+                           returnType.toString(),
+                       returnStatement->span);
+            }
         }
         return;
     }
@@ -504,22 +538,73 @@ Type SemanticAnalyzer::resolveExpr(Expr& expression, Scope* scope) {
             }
         }
     } else if (auto* call = dynamic_cast<CallExpr*>(&expression)) {
+        Type calleeType = Type::error();
         if (call->callee) {
-            resolveExpr(*call->callee, scope);
+            calleeType = resolveExpr(*call->callee, scope);
         }
+
+        std::vector<Type> argumentTypes;
+        argumentTypes.reserve(call->arguments.size());
         for (const auto& argument : call->arguments) {
-            resolveExpr(*argument, scope);
+            argumentTypes.push_back(resolveExpr(*argument, scope));
+        }
+
+        Symbol* functionSymbol = nullptr;
+        if (auto* calleeIdentifier = dynamic_cast<IdentifierExpr*>(call->callee.get())) {
+            functionSymbol = calleeIdentifier->symbol;
+        }
+
+        if (functionSymbol == nullptr) {
+            if (!calleeType.isError()) {
+                report(Severity::Error, "T015", "called expression is not a function",
+                       call->span);
+            }
+        } else if (functionSymbol->kind != SymbolKind::Function) {
+            report(Severity::Error, "T015",
+                   "'" + functionSymbol->name + "' is not a function", call->span);
+        } else {
+            if (argumentTypes.size() != functionSymbol->parameterTypes.size()) {
+                report(Severity::Error, "T013",
+                       "function '" + functionSymbol->name + "' expects " +
+                           std::to_string(functionSymbol->parameterTypes.size()) +
+                           " argument(s), found " +
+                           std::to_string(argumentTypes.size()),
+                       call->span);
+            } else {
+                for (std::size_t i = 0; i < argumentTypes.size(); ++i) {
+                    if (!argumentTypes[i].isError() &&
+                        argumentTypes[i] != functionSymbol->parameterTypes[i]) {
+                        report(Severity::Error, "T014",
+                               "argument " + std::to_string(i + 1) +
+                                   " of '" + functionSymbol->name + "' has type " +
+                                   argumentTypes[i].toString() + ", expected " +
+                                   functionSymbol->parameterTypes[i].toString(),
+                               call->arguments[i]->span);
+                    }
+                }
+            }
+            if (functionSymbol->hasReturnType) {
+                type = functionSymbol->returnType;
+            }
         }
     } else if (auto* index = dynamic_cast<IndexExpr*>(&expression)) {
-        if (index->base) {
-            resolveExpr(*index->base, scope);
-        }
-        if (index->index) {
-            resolveExpr(*index->index, scope);
-        }
+        type = resolveIndex(*index, scope);
     } else if (auto* postfix = dynamic_cast<PostfixExpr*>(&expression)) {
-        if (postfix->operand) {
-            resolveExpr(*postfix->operand, scope);
+        const Type operandType =
+            postfix->operand ? resolveLValue(*postfix->operand, scope) : Type::error();
+        if (auto* identifier = dynamic_cast<IdentifierExpr*>(postfix->operand.get())) {
+            if (identifier->symbol != nullptr) {
+                identifier->symbol->isUsed = true;
+            }
+        }
+        if (!operandType.isError()) {
+            if (operandType == Type::integer()) {
+                type = Type::integer();
+            } else {
+                report(Severity::Error, "T002",
+                       "increment and decrement require an integer operand",
+                       expression.span);
+            }
         }
     }
 
@@ -536,20 +621,31 @@ Type SemanticAnalyzer::resolveLValue(Expr& expression, Scope* scope) {
     }
 
     if (auto* index = dynamic_cast<IndexExpr*>(&expression)) {
-        const Type baseType = index->base ? resolveExpr(*index->base, scope) : Type::error();
-        if (index->index) {
-            resolveExpr(*index->index, scope);
-        }
-        Type result = Type::error();
-        if (baseType.isArray() && baseType.element) {
-            result = *baseType.element;
-        }
+        const Type result = resolveIndex(*index, scope);
         markType(expression, result);
         return result;
     }
 
     report(Severity::Error, "T009", "expression is not assignable", expression.span);
     return Type::error();
+}
+
+Type SemanticAnalyzer::resolveIndex(IndexExpr& index, Scope* scope) {
+    const Type baseType = index.base ? resolveExpr(*index.base, scope) : Type::error();
+    const Type indexType = index.index ? resolveExpr(*index.index, scope) : Type::error();
+    if (baseType.isError()) {
+        return Type::error();
+    }
+    if (!baseType.isArray()) {
+        report(Severity::Error, "T008", "indexing requires an array value", index.span);
+        return Type::error();
+    }
+    if (!indexType.isError() && indexType != Type::integer()) {
+        report(Severity::Error, "T007", "array index must be an integer",
+               index.index ? index.index->span : index.span);
+        return Type::error();
+    }
+    return baseType.element ? *baseType.element : Type::error();
 }
 
 Symbol* SemanticAnalyzer::resolveIdentifier(IdentifierExpr& expression, Scope* scope,

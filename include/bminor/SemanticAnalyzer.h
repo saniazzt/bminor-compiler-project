@@ -29,6 +29,7 @@ private:
     void resolveVariable(VarDecl& declaration, Scope* scope);
     Type resolveExpr(Expr& expression, Scope* scope);
     Type resolveLValue(Expr& expression, Scope* scope);
+    Type resolveIndex(IndexExpr& index, Scope* scope);
     Symbol* resolveIdentifier(IdentifierExpr& expression, Scope* scope, bool read);
     void markType(Expr& expression, const Type& type);
     void emitUnusedVariables();
