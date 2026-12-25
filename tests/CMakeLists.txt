@@ -88,6 +88,12 @@ add_executable(bminor_scope_resolution_tests
 
 target_link_libraries(bminor_scope_resolution_tests PRIVATE bminor_core)
 
+add_executable(bminor_type_checking_tests
+    test_type_checking.cpp
+)
+
+target_link_libraries(bminor_type_checking_tests PRIVATE bminor_core)
+
 if(MSVC)
     target_compile_options(bminor_tests PRIVATE /W4)
     target_compile_options(bminor_lexer_tests PRIVATE /W4)
@@ -104,6 +110,7 @@ if(MSVC)
     target_compile_options(bminor_semantic_decl_tests PRIVATE /W4)
     target_compile_options(bminor_name_resolution_tests PRIVATE /W4)
     target_compile_options(bminor_scope_resolution_tests PRIVATE /W4)
+    target_compile_options(bminor_type_checking_tests PRIVATE /W4)
 else()
     target_compile_options(bminor_tests PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(bminor_lexer_tests PRIVATE -Wall -Wextra -Wpedantic)
@@ -120,6 +127,7 @@ else()
     target_compile_options(bminor_semantic_decl_tests PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(bminor_name_resolution_tests PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(bminor_scope_resolution_tests PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_options(bminor_type_checking_tests PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 
 add_test(NAME bminor_tests COMMAND bminor_tests)
@@ -137,6 +145,7 @@ add_test(NAME bminor_symbol_table_tests COMMAND bminor_symbol_table_tests)
 add_test(NAME bminor_semantic_decl_tests COMMAND bminor_semantic_decl_tests)
 add_test(NAME bminor_name_resolution_tests COMMAND bminor_name_resolution_tests)
 add_test(NAME bminor_scope_resolution_tests COMMAND bminor_scope_resolution_tests)
+add_test(NAME bminor_type_checking_tests COMMAND bminor_type_checking_tests)
 
 add_test(NAME bminor_highlight_ansi_cli
     COMMAND bminor highlight ${CMAKE_SOURCE_DIR}/examples/valid/full.bminor
