@@ -18,6 +18,8 @@ void SemanticAnalyzer::analyze() {
 
     symbols_.createScope(nullptr, program_.span, "global");
     declareTopLevel();
+    resolveTopLevel();
+    emitUnusedVariables();
 }
 
 SymbolTable& SemanticAnalyzer::symbolTable() {
@@ -140,6 +142,7 @@ void SemanticAnalyzer::scanFunctionBody(FunctionDecl& declaration, Symbol* symbo
     Scope* functionScope = symbols_.createScope(
         symbols_.globalScope(), declaration.body->span,
         "function " + declaration.name);
+    declaration.scope = functionScope;
 
     for (const auto& parameter : declaration.parameters) {
         const Type parameterType =
@@ -156,6 +159,7 @@ void SemanticAnalyzer::scanFunctionBody(FunctionDecl& declaration, Symbol* symbo
 
 void SemanticAnalyzer::scanBlock(BlockStmt& block, Scope* scope) {
     Scope* blockScope = symbols_.createScope(scope, block.span, "block");
+    block.scope = blockScope;
     for (const auto& statement : block.statements) {
         scanStatement(*statement, blockScope);
     }
@@ -183,6 +187,7 @@ void SemanticAnalyzer::scanStatement(Stmt& statement, Scope* scope) {
     }
     if (auto* forStatement = dynamic_cast<ForStmt*>(&statement)) {
         Scope* forScope = symbols_.createScope(scope, forStatement->span, "for");
+        forStatement->scope = forScope;
         if (forStatement->init) {
             scanStatement(*forStatement->init, forScope);
         }
@@ -215,6 +220,266 @@ Symbol* SemanticAnalyzer::declareInScope(Scope* scope, const Token& name,
                                       name.span.begin);
     symbol->isDefinition = isDefinition;
     return symbol;
+}
+
+void SemanticAnalyzer::resolveTopLevel() {
+    Scope* global = symbols_.globalScope();
+
+    for (const auto& declaration : program_.declarations) {
+        if (auto* variable = dynamic_cast<VarDecl*>(declaration.get())) {
+            resolveVariable(*variable, global);
+        } else if (auto* function = dynamic_cast<FunctionDecl*>(declaration.get())) {
+            if (function->body) {
+                resolveFunctionBody(*function);
+            }
+        }
+    }
+}
+
+void SemanticAnalyzer::resolveFunctionBody(FunctionDecl& declaration) {
+    if (!declaration.body) {
+        return;
+    }
+
+    currentFunction_ = &declaration;
+    currentReturnType_ = declaration.symbol ? declaration.symbol->returnType
+                                            : Type::error();
+    Scope* scope = declaration.scope ? declaration.scope : symbols_.globalScope();
+    resolveBlock(*declaration.body, scope);
+    currentFunction_ = nullptr;
+    currentReturnType_ = Type::error();
+}
+
+void SemanticAnalyzer::resolveBlock(BlockStmt& block, Scope* scope) {
+    Scope* blockScope = block.scope;
+    if (blockScope == nullptr) {
+        blockScope = symbols_.createScope(scope, block.span, "block");
+        block.scope = blockScope;
+    }
+
+    for (const auto& statement : block.statements) {
+        resolveStatement(*statement, blockScope);
+    }
+}
+
+void SemanticAnalyzer::resolveStatement(Stmt& statement, Scope* scope) {
+    if (auto* block = dynamic_cast<BlockStmt*>(&statement)) {
+        resolveBlock(*block, scope);
+        return;
+    }
+    if (auto* declaration = dynamic_cast<VarDeclStmt*>(&statement)) {
+        if (declaration->declaration) {
+            resolveVariable(*declaration->declaration, scope);
+        }
+        return;
+    }
+    if (auto* expressionStatement = dynamic_cast<ExprStmt*>(&statement)) {
+        if (expressionStatement->expression) {
+            resolveExpr(*expressionStatement->expression, scope);
+        }
+        return;
+    }
+    if (auto* ifStatement = dynamic_cast<IfStmt*>(&statement)) {
+        if (ifStatement->condition) {
+            resolveExpr(*ifStatement->condition, scope);
+        }
+        if (ifStatement->thenBranch) {
+            resolveStatement(*ifStatement->thenBranch, scope);
+        }
+        if (ifStatement->elseBranch) {
+            resolveStatement(*ifStatement->elseBranch, scope);
+        }
+        return;
+    }
+    if (auto* forStatement = dynamic_cast<ForStmt*>(&statement)) {
+        Scope* forScope = forStatement->scope ? forStatement->scope : scope;
+        if (forStatement->init) {
+            resolveStatement(*forStatement->init, forScope);
+        }
+        if (forStatement->condition) {
+            resolveExpr(*forStatement->condition, forScope);
+        }
+        if (forStatement->step) {
+            resolveExpr(*forStatement->step, forScope);
+        }
+        if (forStatement->body) {
+            resolveStatement(*forStatement->body, forScope);
+        }
+        return;
+    }
+    if (auto* returnStatement = dynamic_cast<ReturnStmt*>(&statement)) {
+        if (returnStatement->value) {
+            resolveExpr(*returnStatement->value, scope);
+        }
+        return;
+    }
+    if (auto* printStatement = dynamic_cast<PrintStmt*>(&statement)) {
+        for (const auto& value : printStatement->values) {
+            resolveExpr(*value, scope);
+        }
+        return;
+    }
+}
+
+void SemanticAnalyzer::resolveVariable(VarDecl& declaration, Scope* scope) {
+    if (declaration.initializer) {
+        resolveExpr(*declaration.initializer, scope);
+    }
+    if (declaration.symbol != nullptr) {
+        declaration.symbol->isInitialized =
+            declaration.initializer != nullptr || declaration.symbol->type.isArray();
+    }
+}
+
+Type SemanticAnalyzer::resolveExpr(Expr& expression, Scope* scope) {
+    Type type = Type::error();
+
+    if (auto* identifier = dynamic_cast<IdentifierExpr*>(&expression)) {
+        Symbol* symbol = resolveIdentifier(*identifier, scope, true);
+        type = symbol ? symbol->type : Type::error();
+    } else if (dynamic_cast<IntLiteral*>(&expression)) {
+        type = Type::integer();
+    } else if (dynamic_cast<BoolLiteral*>(&expression)) {
+        type = Type::boolean();
+    } else if (dynamic_cast<CharLiteral*>(&expression)) {
+        type = Type::charType();
+    } else if (dynamic_cast<StringLiteral*>(&expression)) {
+        type = Type::string();
+    } else if (auto* arrayLiteral = dynamic_cast<ArrayLiteral*>(&expression)) {
+        Type elementType = Type::error();
+        for (const auto& element : arrayLiteral->elements) {
+            Type current = resolveExpr(*element, scope);
+            if (elementType.isError()) {
+                elementType = current;
+            }
+        }
+        if (!arrayLiteral->elements.empty()) {
+            type = Type::arrayOf(elementType, arrayLiteral->elements.size());
+        }
+    } else if (auto* unary = dynamic_cast<UnaryExpr*>(&expression)) {
+        if (unary->operand) {
+            resolveExpr(*unary->operand, scope);
+        }
+    } else if (auto* binary = dynamic_cast<BinaryExpr*>(&expression)) {
+        if (binary->left) {
+            resolveExpr(*binary->left, scope);
+        }
+        if (binary->right) {
+            resolveExpr(*binary->right, scope);
+        }
+    } else if (auto* ternary = dynamic_cast<TernaryExpr*>(&expression)) {
+        if (ternary->condition) {
+            resolveExpr(*ternary->condition, scope);
+        }
+        if (ternary->thenValue) {
+            resolveExpr(*ternary->thenValue, scope);
+        }
+        if (ternary->elseValue) {
+            resolveExpr(*ternary->elseValue, scope);
+        }
+    } else if (auto* assignment = dynamic_cast<AssignExpr*>(&expression)) {
+        if (assignment->target) {
+            resolveLValue(*assignment->target, scope);
+        }
+        if (assignment->value) {
+            resolveExpr(*assignment->value, scope);
+        }
+    } else if (auto* call = dynamic_cast<CallExpr*>(&expression)) {
+        if (call->callee) {
+            resolveExpr(*call->callee, scope);
+        }
+        for (const auto& argument : call->arguments) {
+            resolveExpr(*argument, scope);
+        }
+    } else if (auto* index = dynamic_cast<IndexExpr*>(&expression)) {
+        if (index->base) {
+            resolveExpr(*index->base, scope);
+        }
+        if (index->index) {
+            resolveExpr(*index->index, scope);
+        }
+    } else if (auto* postfix = dynamic_cast<PostfixExpr*>(&expression)) {
+        if (postfix->operand) {
+            resolveExpr(*postfix->operand, scope);
+        }
+    }
+
+    markType(expression, type);
+    return type;
+}
+
+Type SemanticAnalyzer::resolveLValue(Expr& expression, Scope* scope) {
+    if (auto* identifier = dynamic_cast<IdentifierExpr*>(&expression)) {
+        Symbol* symbol = resolveIdentifier(*identifier, scope, false);
+        const Type type = symbol ? symbol->type : Type::error();
+        markType(expression, type);
+        return type;
+    }
+
+    if (auto* index = dynamic_cast<IndexExpr*>(&expression)) {
+        const Type baseType = index->base ? resolveExpr(*index->base, scope) : Type::error();
+        if (index->index) {
+            resolveExpr(*index->index, scope);
+        }
+        Type result = Type::error();
+        if (baseType.isArray() && baseType.element) {
+            result = *baseType.element;
+        }
+        markType(expression, result);
+        return result;
+    }
+
+    report(Severity::Error, "T009", "expression is not assignable", expression.span);
+    return Type::error();
+}
+
+Symbol* SemanticAnalyzer::resolveIdentifier(IdentifierExpr& expression, Scope* scope,
+                                          bool read) {
+    Symbol* symbol = symbols_.lookup(scope, expression.name);
+    if (symbol == nullptr) {
+        report(Severity::Error, "U001",
+               "undefined symbol '" + expression.name + "'", expression.span);
+        return nullptr;
+    }
+
+    symbols_.bindToken(expression.token, symbol);
+    symbol->references.push_back(expression.token.span.begin);
+    expression.symbol = symbol;
+
+    if (read) {
+        symbol->isUsed = true;
+        if (!symbol->isInitialized && symbol->kind != SymbolKind::Function) {
+            report(Severity::Warning, "U002",
+                   "use of uninitialized variable '" + expression.name + "'",
+                   expression.span);
+        }
+    } else {
+        symbol->isInitialized = true;
+    }
+
+    return symbol;
+}
+
+void SemanticAnalyzer::markType(Expr& expression, const Type& type) {
+    auto annotation = toTypeRef(type, expression.span);
+    if (annotation) {
+        expression.typeAnnotation = std::move(*annotation);
+    } else {
+        expression.typeAnnotation.reset();
+    }
+}
+
+void SemanticAnalyzer::emitUnusedVariables() {
+    for (const auto& symbol : symbols_.symbols()) {
+        if ((symbol->kind == SymbolKind::Variable ||
+             symbol->kind == SymbolKind::Parameter) &&
+            !symbol->isUsed) {
+            report(Severity::Info, "U005", "unused variable '" + symbol->name + "'",
+                   symbol->definition == SourceLocation{}
+                       ? program_.span
+                       : SourceSpan{symbol->definition, symbol->definition});
+        }
+    }
 }
 
 void SemanticAnalyzer::report(Severity severity, std::string code,

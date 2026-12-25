@@ -22,6 +22,16 @@ public:
 
 private:
     void declareTopLevel();
+    void resolveTopLevel();
+    void resolveFunctionBody(FunctionDecl& declaration);
+    void resolveBlock(BlockStmt& block, Scope* scope);
+    void resolveStatement(Stmt& statement, Scope* scope);
+    void resolveVariable(VarDecl& declaration, Scope* scope);
+    Type resolveExpr(Expr& expression, Scope* scope);
+    Type resolveLValue(Expr& expression, Scope* scope);
+    Symbol* resolveIdentifier(IdentifierExpr& expression, Scope* scope, bool read);
+    void markType(Expr& expression, const Type& type);
+    void emitUnusedVariables();
     Symbol* declareVariable(Scope* scope, VarDecl& declaration);
     Symbol* declareFunction(FunctionDecl& declaration);
     void scanFunctionBody(FunctionDecl& declaration, Symbol* symbol);
@@ -37,6 +47,8 @@ private:
     SymbolTable& symbols_;
     DiagnosticEngine& diagnostics_;
     bool analyzed_{false};
+    FunctionDecl* currentFunction_{nullptr};
+    Type currentReturnType_;
 };
 
 }  // namespace bminor

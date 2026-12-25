@@ -14,6 +14,7 @@ namespace bminor {
 
 class AstVisitor;
 struct Symbol;
+struct Scope;
 
 /// A B-Minor type as written in the source. Array types nest through
 /// `element`; for example `array [5] integer` has kind Array, size 5, and an
@@ -82,6 +83,7 @@ struct Param : Node {
 
 struct BlockStmt : Stmt {
     std::vector<std::unique_ptr<Stmt>> statements;
+    Scope* scope{nullptr};
     void accept(AstVisitor& visitor) override;
 };
 
@@ -93,6 +95,7 @@ struct FunctionDecl : Decl {
     std::unique_ptr<BlockStmt> body;
     bool isPrototype{false};
     Symbol* symbol{nullptr};
+    Scope* scope{nullptr};
     void accept(AstVisitor& visitor) override;
 };
 
@@ -118,6 +121,7 @@ struct ForStmt : Stmt {
     std::unique_ptr<Expr> condition;
     std::unique_ptr<Expr> step;
     std::unique_ptr<Stmt> body;
+    Scope* scope{nullptr};
     void accept(AstVisitor& visitor) override;
 };
 
