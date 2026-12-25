@@ -1,5 +1,6 @@
 #include "bminor/AnsiRenderer.h"
 #include "bminor/AstPrinter.h"
+#include "bminor/Completion.h"
 #include "bminor/Diagnostic.h"
 #include "bminor/Highlight.h"
 #include "bminor/HtmlRenderer.h"
@@ -9,6 +10,7 @@
 #include "bminor/SymbolTable.h"
 #include "bminor/Token.h"
 
+#include <exception>
 #include <fstream>
 #include <iostream>
 #include <memory>
@@ -35,6 +37,8 @@ void printUsage(std::ostream& out) {
         << "  check       Lex, parse, and type-check a file\n"
         << "  semantic    Run semantic analysis and print diagnostics\n"
         << "  symbols     Print the symbol table after semantic analysis\n"
+        << "  complete    Print completion candidates at --offset N\n"
+        << "  hover       Print hover information at --offset N\n"
         << "  highlight   Print AST-aware syntax-highlighted source\n"
         << "\n"
         << "Highlight options:\n"
@@ -132,6 +136,47 @@ int runCheck(const std::string& path) {
 
 int runSymbols(const std::string& path) {
     return runSemanticAnalysis(path, true);
+}
+
+int runCompletion(const std::string& path, std::size_t offset, bool hoverMode) {
+    std::string source;
+    if (!readFile(path, source)) {
+        std::cerr << kProgramName << ": cannot open '" << path << "'\n";
+        return 2;
+    }
+
+    bminor::DiagnosticEngine diagnostics;
+    diagnostics.setSource(source);
+    bminor::Lexer lexer(source, path, diagnostics);
+    const std::vector<bminor::Token> tokens = lexer.tokenize(true);
+    bminor::Parser parser(tokens, diagnostics);
+    const std::unique_ptr<bminor::Program> program = parser.parseProgram();
+
+    bminor::SymbolTable symbols;
+    if (program) {
+        bminor::SemanticAnalyzer analyzer(*program, symbols, diagnostics);
+        analyzer.analyze();
+    }
+
+    diagnostics.printWithSource(std::cerr);
+
+    if (!program) {
+        return 1;
+    }
+
+    bminor::CompletionEngine engine(symbols, tokens, source);
+    if (hoverMode) {
+        const auto info = engine.hover(offset);
+        if (info.has_value()) {
+            std::cout << *info;
+        }
+    } else {
+        for (const auto& item : engine.complete(offset)) {
+            std::cout << item.label << '\t' << item.kind << '\t' << item.detail << '\n';
+        }
+    }
+
+    return diagnostics.hasErrors() ? 1 : 0;
 }
 
 int runHighlight(const std::vector<std::string>& arguments) {
@@ -279,6 +324,39 @@ int main(int argc, char** argv) {
             return 2;
         }
         return runSymbols(argv[2]);
+    }
+
+    if (command == "complete" || command == "hover") {
+        std::string path;
+        std::size_t offset = 0;
+        bool haveOffset = false;
+        for (int i = 2; i < argc; ++i) {
+            const std::string argument = argv[i];
+            if (argument == "--offset") {
+                if (i + 1 >= argc) {
+                    std::cerr << kProgramName << ": --offset requires a number\n";
+                    return 2;
+                }
+                try {
+                    offset = static_cast<std::size_t>(std::stoull(argv[++i]));
+                } catch (const std::exception&) {
+                    std::cerr << kProgramName << ": invalid offset\n";
+                    return 2;
+                }
+                haveOffset = true;
+            } else if (path.empty()) {
+                path = argument;
+            } else {
+                std::cerr << kProgramName << ": expected one source file\n";
+                return 2;
+            }
+        }
+        if (path.empty() || !haveOffset) {
+            std::cerr << kProgramName << ": " << command
+                      << " requires <file> --offset N\n";
+            return 2;
+        }
+        return runCompletion(path, offset, command == "hover");
     }
 
     if (command == "highlight") {

@@ -1,6 +1,7 @@
 #include "bminor/Completion.h"
 
 #include <algorithm>
+#include <sstream>
 #include <unordered_set>
 #include <utility>
 
@@ -71,6 +72,21 @@ std::string CompletionEngine::prefixAt(std::size_t offset) const {
         return token.lexeme.substr(0, length);
     }
     return {};
+}
+
+const Token* CompletionEngine::tokenAt(std::size_t offset) const {
+    for (const Token& token : tokens_) {
+        if (isSkipped(token.kind)) {
+            continue;
+        }
+        if (token.kind != TokenKind::Identifier) {
+            continue;
+        }
+        if (offset >= token.span.begin.offset && offset <= token.span.end.offset) {
+            return &token;
+        }
+    }
+    return nullptr;
 }
 
 std::optional<std::pair<const Token*, std::size_t>> CompletionEngine::enclosingCall(
@@ -276,6 +292,39 @@ std::vector<CompletionItem> CompletionEngine::complete(std::size_t offset) const
 
     sortItems(items);
     return items;
+}
+
+std::optional<std::string> CompletionEngine::hover(std::size_t offset) const {
+    const Token* token = tokenAt(offset);
+    if (token == nullptr) {
+        return std::nullopt;
+    }
+
+    const Symbol* symbol = symbols_.symbolForToken(*token);
+    if (symbol == nullptr) {
+        return std::nullopt;
+    }
+
+    std::ostringstream out;
+    out << symbol->name << '\n';
+    out << "kind: " << symbolKindName(symbol->kind) << '\n';
+    if (symbol->kind == SymbolKind::Function) {
+        out << "signature: " << symbol->signatureString() << '\n';
+        out << "return type: " << symbol->returnType.toString() << '\n';
+    } else {
+        out << "type: " << symbol->type.toString() << '\n';
+        out << "initialized: " << (symbol->isInitialized ? "yes" : "no") << '\n';
+    }
+    out << "definition: " << symbol->definition.file << ':' << symbol->definition.line
+        << ':' << symbol->definition.column << '\n';
+    out << "references: " << symbol->references.size() << '\n';
+    out << "used: " << (symbol->isUsed ? "yes" : "no") << '\n';
+    if (symbol->scope != nullptr) {
+        out << "scope: "
+            << (symbol->scope->label.empty() ? "<anonymous>" : symbol->scope->label)
+            << '\n';
+    }
+    return out.str();
 }
 
 }  // namespace bminor

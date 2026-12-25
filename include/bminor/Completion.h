@@ -34,8 +34,10 @@ public:
     [[nodiscard]] CompletionContextKind contextAt(std::size_t offset) const;
     [[nodiscard]] std::vector<const Symbol*> visibleSymbols(std::size_t offset) const;
     [[nodiscard]] std::vector<CompletionItem> complete(std::size_t offset) const;
+    [[nodiscard]] std::optional<std::string> hover(std::size_t offset) const;
 
 private:
+    [[nodiscard]] const Token* tokenAt(std::size_t offset) const;
     [[nodiscard]] std::optional<std::pair<const Token*, std::size_t>> enclosingCall(
         std::size_t offset) const;
     [[nodiscard]] const Token* previousSignificantToken(std::size_t offset) const;
