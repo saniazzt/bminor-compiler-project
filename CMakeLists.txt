@@ -24,6 +24,7 @@ add_library(bminor_core STATIC
     src/Type.cpp
     src/SymbolTable.cpp
     src/SemanticAnalyzer.cpp
+    src/Completion.cpp
 )
 
 target_include_directories(bminor_core

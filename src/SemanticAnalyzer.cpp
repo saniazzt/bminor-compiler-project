@@ -59,6 +59,7 @@ Symbol* SemanticAnalyzer::declareVariable(Scope* scope, VarDecl& declaration) {
     symbol->type = type;
     symbol->isInitialized = declaration.initializer != nullptr || type.isArray();
     declaration.symbol = symbol;
+    symbols_.bindToken(declaration.nameToken, symbol);
     return symbol;
 }
 
@@ -85,6 +86,7 @@ Symbol* SemanticAnalyzer::declareFunction(FunctionDecl& declaration) {
         existing->returnType = returnType;
         existing->hasReturnType = true;
         declaration.symbol = existing;
+        symbols_.bindToken(declaration.nameToken, existing);
         return existing;
     }
 
@@ -99,6 +101,7 @@ Symbol* SemanticAnalyzer::declareFunction(FunctionDecl& declaration) {
             parameter->type ? Type::from(*parameter->type) : Type::error());
     }
     declaration.symbol = symbol;
+    symbols_.bindToken(declaration.nameToken, symbol);
     return symbol;
 }
 
@@ -156,6 +159,7 @@ void SemanticAnalyzer::scanFunctionBody(FunctionDecl& declaration, Symbol* symbo
                            parameterType, true);
         parameterSymbol->isInitialized = true;
         parameter->symbol = parameterSymbol;
+        symbols_.bindToken(parameter->nameToken, parameterSymbol);
     }
 
     scanBlock(*declaration.body, functionScope);

@@ -1,12 +1,14 @@
-# B-Minor IDE — Compiler Front-End (Phase 1)
+# B-Minor IDE — Compiler Front-End (Phases 1 and 2)
 
-A C++20 implementation of the Phase 1 B-Minor front end:
+A C++20 implementation of the B-Minor front end and semantic IDE features:
 
 - lexical analysis with maximal munch, keyword priority, comments, escapes, and
   recoverable lexical errors
 - recursive-descent parser with panic-mode recovery
 - typed AST with source spans
 - AST-aware syntax highlighting for **ANSI terminals** and **standalone HTML/CSS**
+- hierarchical symbol tables, scope resolution, and strict type checking
+- context-aware completion and hover information
 - a Persian LaTeX report and complete B-Minor grammar documentation
 
 The highlighter is not regex-based: it walks the AST and resolves names, so
@@ -60,6 +62,24 @@ Linked stylesheet:
 still emits output for invalid files (error tokens are painted red), and also
 exits with status 1.
 
+## Phase 2 semantic analysis and IntelliSense
+
+```bash
+./build/bminor semantic examples/valid/full.bminor
+./build/bminor symbols examples/valid/full.bminor
+./build/bminor complete examples/valid/full.bminor --offset 266
+./build/bminor hover examples/valid/full.bminor --offset 538
+```
+
+- `semantic` runs declaration scanning, name resolution, and type checking,
+  then prints diagnostics with source lines and carets.
+- `symbols` prints every scope and symbol with type, definition, references,
+  initialization, and use state.
+- `complete` prints completion candidates at a byte offset. It detects type
+  positions, expression positions, and function arguments.
+- `hover` prints the symbol information for the identifier at the offset.
+- `check` now includes semantic analysis.
+
 ## Layout
 
 ```text
@@ -80,11 +100,15 @@ scripts/          build/test helper scripts
 - [`docs/grammar.ebnf`](docs/grammar.ebnf) — machine-readable B-Minor grammar
 - [`docs/grammar.md`](docs/grammar.md) — grammar explanation, LL strategy,
   left-recursion removal, FIRST/FOLLOW summary
-- [`report/main.tex`](report/main.tex) — Persian implementation report
-
-
+- [`docs/semantic-spec.md`](docs/semantic-spec.md) — symbol table, scope, and
+  type-checking rules
+- [`docs/intellisense.md`](docs/intellisense.md) — completion contexts, ranking,
+  hover, and semantic CLI
+- [`report/main.tex`](report/main.tex) — Persian Phase-1 implementation report
+- [`report2/main.tex`](report2/main.tex) — Persian Phase-2 implementation report
 
 ## Current scope
 
 Phase 1 implements lexing, parsing, AST construction, error recovery, and
-syntax highlighting.
+syntax highlighting. Phase 2 adds hierarchical symbol tables, scope and name
+resolution, strict type checking, diagnostics, completion, and hover.

@@ -1,0 +1,89 @@
+\section{سیستم نوع}
+\label{sec:type-system}
+
+\lr{B-Minor} زبانی سخت‌گیرانه است: انتساب فقط وقتی مجاز است که نوع دو
+طرف دقیقاً یکسان باشد و تبدیل ضمنی وجود ندارد. انواع اتمی شامل
+\lr{integer}، \lr{boolean}، \lr{char} و \lr{string} هستند. نوع
+\lr{void} فقط برای نوع بازگشتی تابع معتبر است و آرایه‌ها با اندازهٔ ثابت
+تعریف می‌شوند.
+
+\subsection{قواعد عبارات}
+
+\begin{table}[h]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\dimexpr\textwidth-4pt\relax}{@{}lY@{}}
+\toprule
+ساختار & قاعدهٔ نوع \\
+\midrule
+ثابت‌های صحیح، بولی، کاراکتری و رشته‌ای & نوع متناظر خود \\
+عملگرهای یکانی \lr{-} و \lr{+} & عملوند \lr{integer}، نتیجه \lr{integer} \\
+عملگر یکانی \lr{!} & عملوند \lr{boolean}، نتیجه \lr{boolean} \\
+\lr{+ - * / \% \textasciicircum} & هر دو عملوند \lr{integer}، نتیجه \lr{integer} \\
+\lr{< <= > >=} & دو عملوند هم‌نوع، نتیجه \lr{boolean} \\
+\lr{== !=} & دو عملوند هم‌نوع، نتیجه \lr{boolean} \\
+\lr{\&\& ||} & دو عملوند \lr{boolean}، نتیجه \lr{boolean} \\
+عبارت سه‌شرطی & شرط \lr{boolean}، دو شاخه هم‌نوع، نتیجهٔ همان نوع \\
+انتساب & نوع مقصد و مقدار دقیقاً یکسان \\
+انتساب مرکب & مقصد و مقدار هر دو \lr{integer} \\
+فراخوانی تابع & تعداد و نوع آرگومان‌ها مطابق امضا \\
+دستور بازگشت & نوع مقدار مطابق نوع بازگشتی تابع \\
+شرط \lr{if} و \lr{for} & \lr{boolean} \\
+نمایه‌گذاری & پایه آرایه، نمایه \lr{integer}، نتیجه نوع عنصر \\
+آرایهٔ ثابت & همهٔ عناصر هم‌نوع، اندازه مطابق اعلان \\
+\bottomrule
+\end{tabularx}
+\caption{قواعد سیستم نوع فاز دوم.}
+\end{table}
+
+\subsection{نمونه‌های خطای نوع}
+
+\begin{latin}
+\begin{lstlisting}
+x: integer = 1;
+x = "hello";          // T001: assignment type mismatch
+y: integer = true + 1; // T002: arithmetic requires integers
+z: boolean = 1 && true; // T002: logical operands must be boolean
+a: array[2] integer = {1, 2, 3}; // T011: wrong array size
+b: integer = a[true]; // T007: index must be integer
+\end{lstlisting}
+\end{latin}
+
+\subsection{کدهای نوع}
+
+\begin{table}[h]
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\dimexpr\textwidth-4pt\relax}{@{}lY@{}}
+\toprule
+کد & معنا \\
+\midrule
+\lr{T001} & ناسازگاری نوع در انتساب یا مقدار اولیه \\
+\lr{T002} & عملوند نامعتبر برای عملگر \\
+\lr{T003} & عملوند نامعتبر برای عملگر یکانی \\
+\lr{T004} & ناسازگاری دو شاخهٔ عبارت سه‌شرطی \\
+\lr{T005} & ناسازگاری نوع بازگشتی \\
+\lr{T006} & شرط غیربولی \\
+\lr{T007} & نمایهٔ غیرصحیح آرایه \\
+\lr{T008} & نمایه‌گذاری مقدار غیرآرایه \\
+\lr{T009} & عبارت غیرقابل انتساب \\
+\lr{T010} & نوع \lr{void} برای متغیر یا پارامتر \\
+\lr{T011} & اندازهٔ ناسازگار مقدار اولیهٔ آرایه \\
+\lr{T012} & ناسازگاری امضای نمونهٔ اولیه و تعریف \\
+\lr{T013} & تعداد نامناسب آرگومان \\
+\lr{T014} & نوع نامناسب آرگومان \\
+\lr{T015} & فراخوانی مقدار غیرتابع \\
+\bottomrule
+\end{tabularx}
+\caption{کدهای تشخیص سیستم نوع.}
+\end{table}
+
+\subsection{حاشیه‌نویسی نوع}
+
+نوع محاسبه‌شدهٔ هر عبارت در فیلد \lr{typeAnnotation} همان گرهٔ \lr{AST}
+ذخیره می‌شود. این اطلاعات هم برای گزارش خطا و هم برای تکمیل خودکار
+استفاده می‌شود؛ برای نمونه، آرگومان یک تابع می‌تواند بر اساس نوع
+پارامتر مورد انتظار فیلتر شود.

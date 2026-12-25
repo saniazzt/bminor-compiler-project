@@ -1,0 +1,79 @@
+\section{جدول نمادها و حوزه‌ها}
+\label{sec:symbol-table}
+
+جدول نمادها اطلاعات هر شناسه را در طول تحلیل معنایی نگه می‌دارد. هر ورودی
+حداقل شامل اطلاعات زیر است:
+
+\begin{table}[h]
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\dimexpr\textwidth-4pt\relax}{@{}lY@{}}
+\toprule
+فیلد & معنا \\
+\midrule
+\lr{name} & رشتهٔ شناسه \\
+\lr{kind} & متغیر، تابع یا پارامتر \\
+\lr{type} & نوع اعلان‌شده یا نوع بازگشتی تابع \\
+\lr{scope} & حوزهٔ شامل نماد \\
+\lr{definition} & فایل، خط و ستون محل اعلان \\
+\lr{references} & فهرست همهٔ محل‌های استفاده \\
+\lr{parameterTypes} & نوع پارامترها برای توابع \\
+\lr{returnType} & نوع بازگشتی برای توابع \\
+\lr{isInitialized} & مقداردهی پیش از خواندن \\
+\lr{isUsed} & خوانده‌شدن نماد در حوزه \\
+\bottomrule
+\end{tabularx}
+\caption{فیلدهای نماد در فاز دوم.}
+\end{table}
+
+\subsection{ساختار سلسله‌مراتبی}
+
+حوزه‌ها با یک اشاره‌گر به حوزهٔ والد به هم متصل می‌شوند. حوزهٔ سراسری
+ریشه است و حوزه‌های تابع، بلوک و \lr{for} فرزندان آن‌اند:
+
+\begin{center}
+\begin{tikzpicture}[
+    level distance=1.1cm,
+    level 1/.style={sibling distance=3.2cm},
+    level 2/.style={sibling distance=1.5cm},
+    every node/.style={draw, rounded corners, align=center,
+                        font=\ttfamily\small, fill=green!5, inner sep=4pt},
+    edge from parent/.style={draw, -{Latex[length=1.5mm]}}
+]
+\node {global}
+    child { node {function f}
+        child { node {block}
+            child { node {for} }
+            child { node {block} }
+        }
+    }
+    child { node {function main} };
+\end{tikzpicture}
+\end{center}
+
+جست‌وجوی نام از حوزهٔ جاری آغاز می‌شود و به‌ترتیب به والدها تا حوزهٔ
+سراسری ادامه می‌یابد. اگر نامی در حوزهٔ درونی تعریف شده باشد، نسخهٔ
+درونی برنده است و نسخهٔ بیرونی پوشانده می‌شود.
+
+\subsection{دو پاس تحلیل}
+
+\begin{enumerate}
+    \item \textbf{اسکن اعلان‌ها:} همهٔ متغیرهای سراسری، نمونه‌های اولیه و
+          تعریف‌های توابع اعلان می‌شوند. نمونهٔ اولیه و تعریف تابع با
+          امضای یکسان ادغام می‌شوند. حوزه‌های تابع، بلوک و \lr{for} ساخته
+          و پارامترها و متغیرهای محلی اعلان می‌شوند.
+    \item \textbf{حل و بررسی:} بدنه‌ها پیمایش می‌شوند. هر ارجاع به نماد
+          متناظر متصل می‌شود، محل استفاده ثبت می‌شود، نوع عبارات محاسبه
+          و قواعد نوع بررسی می‌شوند.
+\end{enumerate}
+
+این ترتیب باعث می‌شود فراخوانی تابعی که بعداً در فایل تعریف می‌شود،
+مانند نمونهٔ اولیه، بدون خطای «نماد تعریف‌نشده» تحلیل شود.
+
+\subsection{انتخاب حوزه بر اساس آفست}
+
+هر حوزه یک بازهٔ منبع دارد. برای یافتن حوزهٔ فعال در یک آفست، همهٔ
+حوزه‌های شامل آن آفست بررسی می‌شوند و حوزه با بیشترین عمق و کوچک‌ترین
+بازه انتخاب می‌شود. این کار برای تکمیل خودکار و \lr{Hover} در موقعیت
+دقیق نشانگر ضروری است.

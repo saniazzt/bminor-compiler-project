@@ -1,0 +1,55 @@
+\section{آزمون}
+\label{sec:testing}
+
+آزمون‌ها با \lr{CTest} اجرا می‌شوند و هم مؤلفه‌های فاز اول و هم
+مؤلفه‌های فاز دوم را پوشش می‌دهند. برای ساخت و اجرا:
+
+\begin{latin}
+\begin{lstlisting}
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
+cmake --build build -j 4
+ctest --test-dir build --output-on-failure
+\end{lstlisting}
+\end{latin}
+
+\subsection{ماتریس آزمون}
+
+\begin{table}[h]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\dimexpr\textwidth-4pt\relax}{@{}lY@{}}
+\toprule
+آزمون & پوشش \\
+\midrule
+\lr{bminor\_type\_tests} & نام و برابری انواع، آرایه‌ها، تبدیل \lr{TypeRef} \\
+\lr{bminor\_symbol\_table\_tests} & ساخت حوزه، جست‌وجو، پوشاندن، انتخاب حوزه، اتصال توکن، چاپ \\
+\lr{bminor\_semantic\_decl\_tests} & اسکن اعلان‌ها، حوزه‌های تابع و بلوک، اعلان تکراری، ادغام نمونهٔ اولیه \\
+\lr{bminor\_name\_resolution\_tests} & نماد تعریف‌نشده، ارجاع پیشرو، ثبت ارجاعات، هشدار مقداردهی \\
+\lr{bminor\_scope\_resolution\_tests} & پوشاندن تودرتو، فراخوانی پیشرو، خواندن و نوشتن، پارامتر بدون استفاده \\
+\lr{bminor\_type\_checking\_tests} & انتساب، عملگرها، فراخوانی، بازگشت، آرایه، شرط \\
+\lr{bminor\_completion\_tests} & زمینهٔ نوع، نمادهای قابل مشاهده، پیشوند، فیلتر آرگومان، \lr{Hover} \\
+\lr{semantic\_cli} & اجرای تحلیل معنایی روی برنامهٔ نمونه \\
+\lr{symbols\_cli} & چاپ جدول نمادها \\
+\lr{complete\_cli} & خروجی تکمیل خودکار \\
+\lr{hover\_cli} & خروجی \lr{Hover} تابع \\
+آزمون‌های فاز اول & لغوی، نحوی، \lr{AST}، بازیابی خطا، رنگ‌آمیزی، خروجی \lr{ANSI/HTML} \\
+\bottomrule
+\end{tabularx}
+\caption{آزمون‌های فاز دوم و پیوند آن‌ها با مؤلفه‌ها.}
+\end{table}
+
+\subsection{نتیجه}
+
+در نسخهٔ نهایی، مجموعاً ۲۴ آزمون اجرا می‌شود و همه با موفقیت عبور
+می‌کنند:
+
+\begin{latin}
+\begin{lstlisting}
+100% tests passed, 0 tests failed out of 24
+\end{lstlisting}
+\end{latin}
+
+آزمون‌های فاز دوم به‌گونه‌ای طراحی شده‌اند که هم مسیرهای موفق و هم
+خطاهای معنایی را بررسی کنند. برای هر قاعدهٔ مهم نوع و حوزه، دست‌کم یک
+آزمون منفی وجود دارد.
