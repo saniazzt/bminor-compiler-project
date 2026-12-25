@@ -322,12 +322,37 @@ void SemanticAnalyzer::resolveStatement(Stmt& statement, Scope* scope) {
 }
 
 void SemanticAnalyzer::resolveVariable(VarDecl& declaration, Scope* scope) {
-    if (declaration.initializer) {
-        resolveExpr(*declaration.initializer, scope);
+    Symbol* symbol = declaration.symbol;
+    const Type declaredType = symbol ? symbol->type : Type::error();
+
+    if (!declaredType.isError() && declaredType.isVoid()) {
+        report(Severity::Error, "T010", "a variable cannot have type void",
+               declaration.nameToken.span);
     }
-    if (declaration.symbol != nullptr) {
-        declaration.symbol->isInitialized =
-            declaration.initializer != nullptr || declaration.symbol->type.isArray();
+
+    if (declaration.initializer) {
+        const Type initializerType = resolveExpr(*declaration.initializer, scope);
+        if (!declaredType.isError() && !initializerType.isError()) {
+            if (declaredType.isArray() && initializerType.isArray() &&
+                declaredType.arraySize && initializerType.arraySize &&
+                declaredType.arraySize != initializerType.arraySize) {
+                report(Severity::Error, "T011",
+                       "array initializer has " +
+                           std::to_string(*initializerType.arraySize) +
+                           " elements, expected " +
+                           std::to_string(*declaredType.arraySize),
+                       declaration.initializer->span);
+            } else if (declaredType != initializerType) {
+                report(Severity::Error, "T001",
+                       "cannot initialize " + declaredType.toString() + " with " +
+                           initializerType.toString(),
+                       declaration.initializer->span);
+            }
+        }
+    }
+
+    if (symbol != nullptr) {
+        symbol->isInitialized = declaration.initializer != nullptr || symbol->type.isArray();
     }
 }
 
@@ -347,42 +372,136 @@ Type SemanticAnalyzer::resolveExpr(Expr& expression, Scope* scope) {
         type = Type::string();
     } else if (auto* arrayLiteral = dynamic_cast<ArrayLiteral*>(&expression)) {
         Type elementType = Type::error();
+        bool first = true;
         for (const auto& element : arrayLiteral->elements) {
-            Type current = resolveExpr(*element, scope);
-            if (elementType.isError()) {
+            const Type current = resolveExpr(*element, scope);
+            if (first) {
                 elementType = current;
+                first = false;
+            } else if (!elementType.isError() && !current.isError() &&
+                       current != elementType) {
+                report(Severity::Error, "T001",
+                       "array literal elements must have the same type", element->span);
             }
         }
         if (!arrayLiteral->elements.empty()) {
             type = Type::arrayOf(elementType, arrayLiteral->elements.size());
         }
     } else if (auto* unary = dynamic_cast<UnaryExpr*>(&expression)) {
-        if (unary->operand) {
-            resolveExpr(*unary->operand, scope);
+        const Type operandType =
+            unary->operand ? resolveExpr(*unary->operand, scope) : Type::error();
+        if (!operandType.isError()) {
+            if (unary->op == TokenKind::Minus || unary->op == TokenKind::Plus) {
+                if (operandType == Type::integer()) {
+                    type = Type::integer();
+                } else {
+                    report(Severity::Error, "T003",
+                           "unary arithmetic operator requires an integer operand",
+                           expression.span);
+                }
+            } else if (unary->op == TokenKind::Bang) {
+                if (operandType == Type::boolean()) {
+                    type = Type::boolean();
+                } else {
+                    report(Severity::Error, "T003",
+                           "logical negation requires a boolean operand",
+                           expression.span);
+                }
+            }
         }
     } else if (auto* binary = dynamic_cast<BinaryExpr*>(&expression)) {
-        if (binary->left) {
-            resolveExpr(*binary->left, scope);
-        }
-        if (binary->right) {
-            resolveExpr(*binary->right, scope);
+        const Type leftType =
+            binary->left ? resolveExpr(*binary->left, scope) : Type::error();
+        const Type rightType =
+            binary->right ? resolveExpr(*binary->right, scope) : Type::error();
+        if (!leftType.isError() && !rightType.isError()) {
+            switch (binary->op) {
+                case TokenKind::Plus:
+                case TokenKind::Minus:
+                case TokenKind::Star:
+                case TokenKind::Slash:
+                case TokenKind::Percent:
+                case TokenKind::Caret:
+                    if (leftType == Type::integer() && rightType == Type::integer()) {
+                        type = Type::integer();
+                    } else {
+                        report(Severity::Error, "T002",
+                               "arithmetic operators require integer operands",
+                               expression.span);
+                    }
+                    break;
+                case TokenKind::AmpAmp:
+                case TokenKind::PipePipe:
+                    if (leftType == Type::boolean() && rightType == Type::boolean()) {
+                        type = Type::boolean();
+                    } else {
+                        report(Severity::Error, "T002",
+                               "logical operators require boolean operands",
+                               expression.span);
+                    }
+                    break;
+                case TokenKind::Less:
+                case TokenKind::LessEqual:
+                case TokenKind::Greater:
+                case TokenKind::GreaterEqual:
+                case TokenKind::EqualEqual:
+                case TokenKind::NotEqual:
+                    if (leftType == rightType && !leftType.isVoid()) {
+                        type = Type::boolean();
+                    } else {
+                        report(Severity::Error, "T002",
+                               "comparison operands must have the same type",
+                               expression.span);
+                    }
+                    break;
+                default:
+                    break;
+            }
         }
     } else if (auto* ternary = dynamic_cast<TernaryExpr*>(&expression)) {
-        if (ternary->condition) {
-            resolveExpr(*ternary->condition, scope);
+        const Type conditionType =
+            ternary->condition ? resolveExpr(*ternary->condition, scope) : Type::error();
+        const Type thenType =
+            ternary->thenValue ? resolveExpr(*ternary->thenValue, scope) : Type::error();
+        const Type elseType =
+            ternary->elseValue ? resolveExpr(*ternary->elseValue, scope) : Type::error();
+        if (!conditionType.isError() && conditionType != Type::boolean()) {
+            report(Severity::Error, "T006",
+                   "conditional expression condition must be boolean", ternary->condition
+                       ? ternary->condition->span
+                       : expression.span);
         }
-        if (ternary->thenValue) {
-            resolveExpr(*ternary->thenValue, scope);
-        }
-        if (ternary->elseValue) {
-            resolveExpr(*ternary->elseValue, scope);
+        if (!thenType.isError() && !elseType.isError()) {
+            if (thenType == elseType) {
+                type = thenType;
+            } else {
+                report(Severity::Error, "T004",
+                       "conditional expression branches must have the same type",
+                       expression.span);
+            }
         }
     } else if (auto* assignment = dynamic_cast<AssignExpr*>(&expression)) {
-        if (assignment->target) {
-            resolveLValue(*assignment->target, scope);
-        }
-        if (assignment->value) {
-            resolveExpr(*assignment->value, scope);
+        const Type targetType =
+            assignment->target ? resolveLValue(*assignment->target, scope) : Type::error();
+        const Type valueType =
+            assignment->value ? resolveExpr(*assignment->value, scope) : Type::error();
+        if (!targetType.isError() && !valueType.isError()) {
+            if (assignment->op == TokenKind::Assign) {
+                if (targetType == valueType) {
+                    type = targetType;
+                } else {
+                    report(Severity::Error, "T001",
+                           "cannot assign " + valueType.toString() + " to " +
+                               targetType.toString(),
+                           expression.span);
+                }
+            } else if (targetType == Type::integer() && valueType == Type::integer()) {
+                type = Type::integer();
+            } else {
+                report(Severity::Error, "T002",
+                       "compound assignment requires integer operands",
+                       expression.span);
+            }
         }
     } else if (auto* call = dynamic_cast<CallExpr*>(&expression)) {
         if (call->callee) {
