@@ -94,6 +94,12 @@ add_executable(bminor_type_checking_tests
 
 target_link_libraries(bminor_type_checking_tests PRIVATE bminor_core)
 
+add_executable(bminor_completion_tests
+    test_completion.cpp
+)
+
+target_link_libraries(bminor_completion_tests PRIVATE bminor_core)
+
 if(MSVC)
     target_compile_options(bminor_tests PRIVATE /W4)
     target_compile_options(bminor_lexer_tests PRIVATE /W4)
@@ -111,6 +117,7 @@ if(MSVC)
     target_compile_options(bminor_name_resolution_tests PRIVATE /W4)
     target_compile_options(bminor_scope_resolution_tests PRIVATE /W4)
     target_compile_options(bminor_type_checking_tests PRIVATE /W4)
+    target_compile_options(bminor_completion_tests PRIVATE /W4)
 else()
     target_compile_options(bminor_tests PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(bminor_lexer_tests PRIVATE -Wall -Wextra -Wpedantic)
@@ -128,6 +135,7 @@ else()
     target_compile_options(bminor_name_resolution_tests PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(bminor_scope_resolution_tests PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(bminor_type_checking_tests PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_options(bminor_completion_tests PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 
 add_test(NAME bminor_tests COMMAND bminor_tests)
@@ -146,6 +154,32 @@ add_test(NAME bminor_semantic_decl_tests COMMAND bminor_semantic_decl_tests)
 add_test(NAME bminor_name_resolution_tests COMMAND bminor_name_resolution_tests)
 add_test(NAME bminor_scope_resolution_tests COMMAND bminor_scope_resolution_tests)
 add_test(NAME bminor_type_checking_tests COMMAND bminor_type_checking_tests)
+add_test(NAME bminor_completion_tests COMMAND bminor_completion_tests)
+
+add_test(NAME bminor_semantic_cli
+    COMMAND bminor semantic ${CMAKE_SOURCE_DIR}/examples/valid/full.bminor
+)
+
+add_test(NAME bminor_symbols_cli
+    COMMAND bminor symbols ${CMAKE_SOURCE_DIR}/examples/valid/full.bminor
+)
+set_tests_properties(bminor_symbols_cli PROPERTIES
+    PASS_REGULAR_EXPRESSION "function factorial"
+)
+
+add_test(NAME bminor_complete_cli
+    COMMAND bminor complete ${CMAKE_SOURCE_DIR}/examples/valid/full.bminor --offset 266
+)
+set_tests_properties(bminor_complete_cli PROPERTIES
+    PASS_REGULAR_EXPRESSION "result"
+)
+
+add_test(NAME bminor_hover_cli
+    COMMAND bminor hover ${CMAKE_SOURCE_DIR}/examples/valid/full.bminor --offset 538
+)
+set_tests_properties(bminor_hover_cli PROPERTIES
+    PASS_REGULAR_EXPRESSION "signature:"
+)
 
 add_test(NAME bminor_highlight_ansi_cli
     COMMAND bminor highlight ${CMAKE_SOURCE_DIR}/examples/valid/full.bminor

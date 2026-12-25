@@ -1,0 +1,65 @@
+\section{معماری فاز دوم}
+\label{sec:architecture}
+
+فاز دوم به خط لولهٔ فاز اول یک لایهٔ معنایی و دو سرویس تعاملی اضافه می‌کند:
+
+\begin{center}
+\begin{tikzpicture}[
+    node distance=0.9cm and 1.0cm,
+    box/.style={draw, rounded corners, align=center, minimum width=2.5cm,
+                minimum height=0.9cm, fill=blue!5},
+    arrow/.style={-{Latex[length=2mm]}, thick}
+]
+\node[box] (src) {کد منبع};
+\node[box, right=of src] (lex) {لغوی تحلیلگر};
+\node[box, right=of lex] (parse) {نحوی تحلیلگر};
+\node[box, below=of parse] (ast) {\lr{AST}};
+\node[box, left=of ast] (sem) {معنایی تحلیل};
+\node[box, left=of sem] (sym) {نمادها جدول };
+\node[box, below=of sem] (diag) {تشخیص‌ها};
+\node[box, right=of diag] (comp) {خودکار تکمیل };
+\node[box, right=of comp] (hover) {\lr{Hover}};
+
+\draw[arrow] (src) -- (lex);
+\draw[arrow] (lex) -- (parse);
+\draw[arrow] (parse) -- (ast);
+\draw[arrow] (ast) -- (sem);
+\draw[arrow] (sem) -- (sym);
+\draw[arrow] (sem) -- (diag);
+\draw[arrow] (sym) -- (comp);
+\draw[arrow] (sym) -- (hover);
+\end{tikzpicture}
+\end{center}
+
+\subsection{مؤلفه‌های جدید}
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabularx}{\dimexpr\textwidth-4pt\relax}{@{}lY@{}}
+\toprule
+مؤلفه & مسئولیت \\
+\midrule
+\lr{Type} & نمایش کپی‌پذیر نوع معنایی، تبدیل از \lr{TypeRef} و مقایسهٔ دقیق \\
+\lr{SymbolTable} & مالکیت نمادها و حوزه‌ها، جست‌وجو، انتخاب حوزه بر اساس آفست، اتصال توکن به نماد \\
+\lr{SemanticAnalyzer} & اسکن اعلان‌ها، ساخت حوزه‌ها، حل نام، استنتاج نوع و بررسی قواعد \\
+\lr{CompletionEngine} & تشخیص زمینهٔ تکمیل، جمع‌آوری نمادهای قابل مشاهده، فیلتر و رتبه‌بندی، \lr{Hover} \\
+\lr{DiagnosticEngine} & جمع‌آوری و چاپ تشخیص‌ها با خط منبع و کارت \\
+\bottomrule
+\end{tabularx}
+\caption{مؤلفه‌های افزوده‌شده در فاز دوم.}
+\end{table}
+
+\subsection{جریان تحلیل}
+
+تحلیلگر نحوی \lr{AST} را می‌سازد. سپس \lr{SemanticAnalyzer} دو پاس انجام
+می‌دهد: در پاس اول همهٔ نام‌های سطح سراسری، نمونه‌های اولیهٔ توابع و
+تعریف توابع اعلان می‌شوند و حوزه‌های تابع، بلوک و \lr{for} ساخته
+می‌شوند. در پاس دوم بدنه‌ها پیمایش می‌شوند، هر شناسه به نماد متناظر
+متصل می‌شود، نوع عبارات محاسبه می‌شود و قواعد نوع بررسی می‌شوند. نتیجه در
+جدول نمادها و \lr{typeAnnotation} گره‌های \lr{AST} نگه داشته می‌شود.
+
+پس از تحلیل، \lr{CompletionEngine} با استفاده از جدول نمادها و متن توکن‌ها
+پیشنهادهای تکمیل و اطلاعات \lr{Hover} را تولید می‌کند. این مؤلفه به
+هیچ‌وجه از تطبیق متنی ساده استفاده نمی‌کند؛ مرجع آن نمادهای حل‌شده و
+حوزهٔ فعال در آفست جاری است.

@@ -1,0 +1,61 @@
+\section{اطلاعات \lr{Hover} و رابط خط فرمان}
+\label{sec:hover-cli}
+
+قابلیت \lr{Hover} برای شناسایی اطلاعات نماد در موقعیت نشانگر طراحی شده
+است. با دریافت یک آفست، توکن شناسهٔ شامل آن آفست پیدا می‌شود و از طریق
+اتصال توکن به نماد، ورودی متناظر در جدول نمادها بازیابی می‌شود.
+
+\subsection{محتوای اطلاعات}
+
+برای متغیرها و پارامترها نمایش داده می‌شود:
+
+\begin{itemize}
+    \item نام و دستهٔ نماد
+    \item نوع اعلان‌شده
+    \item وضعیت مقداردهی
+    \item محل تعریف به‌صورت فایل، خط و ستون
+    \item تعداد ارجاعات
+    \item وضعیت استفاده
+    \item حوزهٔ شامل نماد
+\end{itemize}
+
+برای توابع، به‌جای نوع متغیر، امضای کامل شامل نوع پارامترها و نوع بازگشتی
+نمایش داده می‌شود. این اطلاعات از فیلدهای \lr{parameterTypes} و
+\lr{returnType} نماد تابع گرفته می‌شوند.
+
+\subsection{نمونهٔ خروجی}
+
+\begin{latin}
+\begin{lstlisting}
+factorial
+kind: function
+signature: (integer) -> integer
+return type: integer
+definition: examples/valid/full.bminor:3:1
+references: 1
+used: yes
+scope: global
+\end{lstlisting}
+\end{latin}
+
+\subsection{دستورهای فاز دوم}
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabularx}{\dimexpr\textwidth-4pt\relax}{@{}lY@{}}
+\toprule
+دستور & کاربرد \\
+\midrule
+\lr{semantic <file>} & تحلیل کامل معنایی و چاپ تشخیص‌ها \\
+\lr{symbols <file>} & چاپ حوزه‌ها و نمادها با نوع، تعریف، ارجاعات و وضعیت \\
+\lr{complete <file> --offset N} & چاپ پیشنهادهای تکمیل در آفست مشخص \\
+\lr{hover <file> --offset N} & چاپ اطلاعات نماد در آفست مشخص \\
+\lr{check <file>} & تحلیل لغوی، نحوی و معنایی و چاپ همهٔ تشخیص‌ها \\
+\bottomrule
+\end{tabularx}
+\caption{دستورهای خط فرمان فاز دوم.}
+\end{table}
+
+دستور \lr{symbols} برای بررسی جدول نمادها بسیار مفید است، زیرا ساختار
+سلسله‌مراتبی حوزه‌ها و همهٔ فیلدهای هر نماد را چاپ می‌کند.

@@ -1,0 +1,68 @@
+\documentclass[12pt,a4paper]{article}
+
+\usepackage{amsmath,amssymb}
+\usepackage{geometry}
+\geometry{margin=2.5cm}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{listings}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric}
+\usepackage{hyperref}
+\usepackage{xepersian}
+
+\settextfont[Scale=1.05]{Vazirmatn}
+\setlength{\emergencystretch}{3em}
+
+\lstset{
+    basicstyle=\ttfamily\small,
+    columns=fullflexible,
+    keepspaces=true,
+    frame=single,
+    breaklines=true,
+    showstringspaces=false,
+    tabsize=4
+}
+
+\title{
+    گزارش فاز دوم پروژه\\
+    تحلیل معنایی و \lr{IntelliSense} برای زبان \lr{B-Minor}
+}
+\author{
+    سانیا عزتی، صبا داوودآبادی\\
+    دانشگاه صنعتی امیرکبیر\\
+    دانشکده ریاضی و علوم کامپیوتر
+}
+\date{پاییز ۱۴۰۵}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+این گزارش پیاده‌سازی فاز دوم پروژه را مستند می‌کند. در این فاز، سامانه از
+تحلیل صرفاً نحوی فراتر می‌رود و تحلیل معنایی، جدول نمادهای سلسله‌مراتبی،
+حل حوزه و نام، سیستم نوع سخت‌گیرانه، پیام‌های تشخیص ساخت‌یافته، تکمیل
+خودکار وابسته به زمینه و اطلاعات \lr{Hover} را ارائه می‌دهد. پیاده‌سازی
+بر پایهٔ بخش جلویی فاز اول ساخته شده و تمام کد آن با \lr{C++20} است.
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+\input{sections/01-intro}
+\input{sections/02-architecture}
+\input{sections/03-symbol-table}
+\input{sections/04-name-resolution}
+\input{sections/05-type-system}
+\input{sections/06-diagnostics}
+\input{sections/07-completion}
+\input{sections/08-hover-cli}
+\input{sections/09-testing}
+\input{sections/10-evaluation}
+
+\end{document}
